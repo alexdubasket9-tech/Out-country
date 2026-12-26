@@ -10,27 +10,32 @@
 </head>
 <body>
 <main id="shell">
-  <div id="bezel"><div id="view">
-    <canvas id="cv" width="160" height="144" role="img" aria-label="Écran du jeu"></canvas>
-    <div id="goal" hidden></div>
-    <div id="toasts" aria-live="polite"></div>
-    <div id="talk" hidden><b id="who"></b><p id="say"></p><span id="more" aria-hidden="true"></span></div>
-    <div id="title">
-      <h1>Le village des défunts</h1>
-      <p>Première version jouable, titre provisoire</p>
-      <button id="play" class="go">Jouer</button>
+  <canvas id="cv" width="160" height="144" role="img" aria-label="Écran du jeu"></canvas>
+  <div id="haut">
+    <div id="etat">
+      <div id="vie"><i class="jauge"></i><b id="pv"></b></div>
+      <div id="infos"><b id="niv"></b><i class="jauge" id="xp" role="img" aria-label="Expérience"></i><span id="bourse"></span></div>
+      <div id="equipe" aria-label="Ton équipe"></div>
     </div>
-  </div></div>
+    <div id="coin"><button id="menu">Menu<em id="pts" hidden></em></button><canvas id="carte" role="img" aria-label="Carte du donjon"></canvas></div>
+    <div id="avis"><div id="boss" hidden><b>Minotaure</b><i class="jauge"></i></div><div id="toasts" aria-live="polite"></div></div>
+  </div>
   <div id="stick" aria-label="Croix de direction"><i id="knob"></i></div>
   <div id="btns">
-    <button id="bC" aria-label="Réveil, relève les défunts tombés"><b>C</b><i></i><span>Réveil</span></button>
-    <button id="bB" aria-label="Esquive"><b>B</b><i></i><span>Esquive</span></button>
-    <button id="bA" aria-label="Frapper ou parler"><b>A</b><i></i><span id="aLab">Frapper</span></button>
+    <button id="bC" aria-label="Réveil, relève les défunts tombés"><canvas></canvas><i></i><kbd>E</kbd></button>
+    <button id="bB" aria-label="Esquive"><canvas></canvas><i></i><kbd>Maj</kbd></button>
+    <button id="bA" aria-label="Frapper"><canvas></canvas><i></i><kbd>Espace</kbd></button>
   </div>
-  <button id="menu">Menu</button>
+  <div id="goal" hidden></div>
+  <div id="talk" hidden><b id="who"></b><p id="say"></p><span id="more" aria-hidden="true"></span></div>
+  <div id="title">
+    <h1>Le village des défunts</h1>
+    <p>Première version jouable, titre provisoire</p>
+    <button id="play" class="go">Jouer</button>
+  </div>
 </main>
 <div id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="ph">
-  <div id="sheet"><header><h2 id="ph"></h2><button id="close">Fermer</button></header><div id="pb"></div></div>
+  <div id="sheet"><header><h2 id="ph"></h2><button id="close">Fermer</button></header><nav id="onglets" role="tablist" hidden></nav><div id="pb"></div></div>
 </div>
 <script src="donnees.js"></script>
 <script src="sprites.js"></script>

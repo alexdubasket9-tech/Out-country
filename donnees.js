@@ -125,10 +125,10 @@ const VILLAGE = [
 ];
 // x, y = coin haut gauche en cases (toujours 3 x 3 cases).
 const MAISONS = [
-  { id: 'chezmoi', nom: 'Ta maison', x: 2, y: 2, mur: '#f2ead2', toit: '#d3402f' },
-  { id: 'defunts', nom: 'Maison des défunts', x: 12, y: 2, mur: '#cdbfe6', toit: '#5b3fc4' },
-  { id: 'salle', nom: 'Salle de sport', x: 19, y: 3, mur: '#d8ecf5', toit: '#2673b8' },
-  { id: 'garage', nom: 'Garage', x: 16, y: 11, mur: '#d9d4c4', toit: '#56607a' },
+  { id: 'chezmoi', nom: 'Ta maison', aide: 'ton lit t\'attend', x: 2, y: 2, mur: '#f2ead2', toit: '#d3402f' },
+  { id: 'defunts', nom: 'Maison des défunts', aide: 'ton équipe', x: 12, y: 2, mur: '#cdbfe6', toit: '#5b3fc4' },
+  { id: 'salle', nom: 'Salle de sport', aide: 'ton héros', x: 19, y: 3, mur: '#d8ecf5', toit: '#2673b8' },
+  { id: 'garage', nom: 'Garage', aide: 'ton équipement', x: 16, y: 11, mur: '#d9d4c4', toit: '#56607a' },
 ];
 const DEPART = { x: 13, y: 16 };
 

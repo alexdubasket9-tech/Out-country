@@ -3,7 +3,8 @@
 // les dessins dans sprites.js.
 // ============================================================
 {
-const W = 160, HH = 144, TS = 16;
+const TS = 16;
+let W = 160, HH = 144, MARGE = [0, 0]; // taille de la vue en pixels du jeu, et marges sous le bandeau et les boutons : voir taille()
 const $ = id => document.getElementById(id);
 const cv = $('cv'), g = cv.getContext('2d');
 const { R, T: txt } = PIX;
@@ -160,23 +161,24 @@ const couche = () => { layer = PIX.mk(mw * TS, mh * TS, c => {
   if (scene === 'maison') PIX.drawInterior(c); }); };
 const peupler = () => { const lieux = [[9, 7], [6, 9], [15, 9], [6, 12], [12, 13], [18, 9], [9, 15], [14, 6], [22, 8], [5, 14]];
   habitants = Object.keys(save.defunts).map((id, i) => { const [x, y] = lieux[i % lieux.length]; return { id, x: x * TS + 8, y: y * TS + 10, hx: x * TS + 8, hy: y * TS + 10, dir: 'd', t: rnd(0, 3), act: 'pause', vx: 0, vy: 0, pas: 0, hw: 4, n: 0 }; }); };
-const vaVillage = (x, y) => { scene = 'village'; map = VILLAGE; mh = map.length; mw = map[0].length; couche(); H.x = x; H.y = y; allies = []; foes = []; shots = []; items = []; fx = []; objs = []; run = null; peupler(); camera(true); objectif(); $('aLab').textContent = 'Parler'; };
-const vaMaison = (lit) => { scene = 'maison'; map = INTERIEUR; mh = map.length; mw = map[0].length; couche(); H.x = lit ? 58 : 80; H.y = lit ? 62 : 118; H.dir = lit ? 'd' : 'u'; H.max = calc().vie; H.hp = H.max; camera(true); objectif(); $('aLab').textContent = 'Agir'; };
+const vaVillage = (x, y) => { scene = 'village'; map = VILLAGE; mh = map.length; mw = map[0].length; couche(); H.x = x; H.y = y; allies = []; foes = []; shots = []; items = []; fx = []; objs = []; run = null; peupler(); camera(true); objectif(); };
+const vaMaison = (lit) => { scene = 'maison'; map = INTERIEUR; mh = map.length; mw = map[0].length; couche(); H.x = lit ? 58 : 80; H.y = lit ? 62 : 118; H.dir = lit ? 'd' : 'u'; H.max = calc().vie; H.hp = H.max; camera(true); objectif(); };
+let but = '';
 const objectif = () => { let t = ''; const n = Object.keys(save.defunts).length;
-  if (scene === 'village' && !n) t = 'Rentre chez toi : toit rouge'; if (scene === 'maison' && !n) t = 'Approche du lit et appuie sur A';
-  if (scene === 'donjon' && !n) t = 'Approche de la stèle et appuie sur A';
-  $('goal').textContent = t; $('goal').hidden = !t; };
+  if (scene === 'village' && !n) t = 'Rentre chez toi : toit rouge'; if (scene === 'maison' && !n) t = 'Approche du lit et appuie sur la main';
+  if (scene === 'donjon' && !n) t = 'Approche de la stèle et appuie sur la main';
+  but = t; };
 const proche = () => { // ce avec quoi le héros peut interagir ici
-  let best = null, bd = 24; const test = (x, y, f, r = 24) => { const d = Math.hypot(H.x - x, H.y - 4 - y); if (d < Math.min(bd, r)) { bd = d; best = { x, y, f }; } };
+  let best = null, bd = 24; const test = (x, y, f, r = 24, mot = 'Lire', icone = 'main') => { const d = Math.hypot(H.x - x, H.y - 4 - y); if (d < Math.min(bd, r)) { bd = d; best = { x, y, f, mot, icone }; } };
   if (scene === 'village') {
-    for (const h of habitants) test(h.x, h.y - 6, () => { regarde(h, H.x - h.x, H.y - h.y); h.t = 3; h.act = 'pause'; h.vx = h.vy = 0; const d = DEF[h.id]; parler([[d.nom + ', ' + d.metier.toLowerCase(), d.dit[h.n++ % d.dit.length]]]); });
+    for (const h of habitants) test(h.x, h.y - 6, () => { regarde(h, H.x - h.x, H.y - h.y); h.t = 3; h.act = 'pause'; h.vx = h.vy = 0; const d = DEF[h.id]; parler([[d.nom + ', ' + d.metier.toLowerCase(), d.dit[h.n++ % d.dit.length]]]); }, 24, 'Parler', 'bulle');
     for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const c = map[y][x];
       if (c === 'S') test(x * TS + 8, y * TS + 8, () => parler([['Arrêt de bus', 'Prochain départ pour la grande ville : dans 4 minutes.'], ['', 'Non merci.']]));
       if (c === 'M') test(x * TS + 8, y * TS + 8, () => parler([['Boîte aux lettres', '312 mails non lus. Heureusement, ici, on ne reçoit que des lettres.']]));
-      if (c === 'B') test(x * TS + 8, y * TS + 10, () => parler([['', 'Un banc, un lac. Rien à cocher sur aucune liste.']]), 20); }
+      if (c === 'B') test(x * TS + 8, y * TS + 10, () => parler([['', 'Un banc, un lac. Rien à cocher sur aucune liste.']]), 20, 'Regarder'); }
   }
-  if (scene === 'maison') { test(48, 56, lit, 34); test(120, 62, () => parler([['Ordinateur', 'Éteint. Il est très bien comme ça.']]), 24); }
-  if (scene === 'donjon') if (!foes.some(f => !f.dort && !f.mort && dist(f, H) < 70)) for (const o of objs) if (!o.fait) test(o.x, o.y - 6, () => ouvre(o));
+  if (scene === 'maison') { test(48, 56, lit, 34, 'Dormir'); test(120, 62, () => parler([['Ordinateur', 'Éteint. Il est très bien comme ça.']]), 24, 'Regarder'); }
+  if (scene === 'donjon') if (!foes.some(f => !f.dort && !f.mort && dist(f, H) < 70)) for (const o of objs) if (!o.fait) test(o.x, o.y - 6, () => ouvre(o), 24, o.k === 'stele' ? 'Réveiller' : 'Ouvrir');
   return best; };
 const presseA = () => { inp.tap = true; };
 
@@ -217,12 +219,12 @@ const vaDonjon = seed => {
   const bk = 1 + save.victoires * 1.1; const b = { type: 'boss', boss: true, niv: base + 2, hp: BOSS.vie * bk, max: BOSS.vie * bk, deg: BOSS.deg * (1 + save.victoires * .4), vit: BOSS.vit, hw: 10, cd: 1.6, wind: 0, coup: 0, face: 1, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: 0, q: G.boss, x: G.boss.cx * TS + 8, y: G.boss.cy * TS, etat: 'marche' };
   foes.push(b); run.boss = b;
   save.equipe.forEach((id, i) => { const a = i / save.equipe.length * 6.28; allies.push(faitAllie(id, H.x + Math.cos(a) * 18, H.y + Math.sin(a) * 14)); });
-  dessineDonjon(); flot(); camera(true); objectif(); $('aLab').textContent = 'Frapper'; lacher(); sauver();
-  toast('Grèce antique', '#ffd84a'); if (Object.keys(save.defunts).length) toast('Trouve le Minotaure', '#fff'); };
+  dessineDonjon(); flot(); camera(true); objectif(); lacher(); sauver();
+  toast(Object.keys(save.defunts).length ? 'Grèce antique : trouve le Minotaure' : 'Grèce antique', '#ffd84a'); };
 const dessineDonjon = () => { const B = run.G.boss; layer = PIX.mk(mw * TS, mh * TS, c => { for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const v = map[y][x], X = x * TS, Y = y * TS, n = (x * 7 + y * 13 + x * y) % 23;
   if (v === 0) PIX.dtile[at(x, y + 1) ? 'face' : 'top'](c, X, Y); else if (v === 3) PIX.dtile.gate(c, X, Y); else PIX.dtile[x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.h ? 'arena' : 'floor'](c, X, Y, n, x, y); } }); };
 const ouvre = o => { if (foes.some(f => f.q === o.q && !f.mort)) { toast('Des ennemis la gardent encore'); return; } o.fait = true;
-  if (o.k === 'stele') { const id = o.id || tirage(); for (let i = 0; i < 14; i++) fx.push({ k: 'p', x: o.x, y: o.y - 8, vx: rnd(-40, 40), vy: rnd(-60, 0), t: .7, c: '#8ff3ee' }); gagneDefunt(id, o.x, o.y + 12); objectif(); if (o.id) toast('Il se bat à tes côtés. À toi de frapper avec A', '#fff', 4500); }
+  if (o.k === 'stele') { const id = o.id || tirage(); for (let i = 0; i < 14; i++) fx.push({ k: 'p', x: o.x, y: o.y - 8, vx: rnd(-40, 40), vy: rnd(-60, 0), t: .7, c: '#8ff3ee' }); gagneDefunt(id, o.x, o.y + 12); objectif(); if (o.id) toast('Il se bat à tes côtés. À toi de frapper avec la faux', '#fff', 4500); }
   else { SON.prend(); const l = 12 + (Math.random() * 10 | 0); lueurs(l); if (Math.random() < .75) gagneObjet(); else gagneDefunt(tirage(), o.x, o.y + 12); } };
 const lueurs = n => { save.lueurs += n; if (run) run.lueurs += n; };
 const gagneObjet = () => { const l = Object.keys(OBJETS).filter(k => !(k in save.objets)); if (!l.length) { lueurs(25); toast('+25 lueurs', '#ffd84a'); return; } const k = pick(l), o = OBJETS[k]; save.objets[k] = 0; const cur = save[o.type]; if (cur === 'baton' || cur === 'pyjama') { save[o.type] = k; const v = calc().vie; H.hp += Math.max(0, v - H.max); H.max = v; toast(`${o.nom} équipé : ${o.desc}`, '#ffd84a', 3800); } else toast(`${o.nom} trouvé, à équiper au garage`, '#ffd84a', 3800); sauver(); };
@@ -331,11 +333,13 @@ const majHabitants = dt => { for (const h of habitants) { h.t -= dt; if (h.t <= 
 
 // ---------------- boucle ----------------
 let cibleA = null, sortie = 0;
-const camera = (net) => { const x = clamp(H.x - W / 2, 0, Math.max(0, mw * TS - W)), y = clamp(H.y - HH / 2 - 4, 0, Math.max(0, mh * TS - HH)); cam.x = net ? x : cam.x + (x - cam.x) * .2; cam.y = net ? y : cam.y + (y - cam.y) * .2; };
+// La carte se centre si elle est plus petite que la vue ; sinon la vue peut dépasser un peu, pour que rien ne reste caché sous les boutons.
+const borne = (v, carte, vue, m0 = 0, m1 = 0) => carte + m0 + m1 <= vue ? (carte - vue + m1 - m0) / 2 : clamp(v, -m0, carte - vue + m1);
+const camera = (net) => { const x = borne(H.x - W / 2, mw * TS, W), y = borne(H.y - 8 - (MARGE[0] + HH - MARGE[1]) / 2, mh * TS, HH, ...MARGE); cam.x = net ? x : cam.x + (x - cam.x) * .2; cam.y = net ? y : cam.y + (y - cam.y) * .2; };
 const porte = () => { const c = at(H.x / TS | 0, (H.y - 3) / TS | 0); if (c !== 'D') { sortie = 0; return; } if (sortie) return; sortie = 1;
   if (scene === 'maison') { const m = MAISONS[0]; vaVillage(m.x * TS + 24, (m.y + 3) * TS + 8); H.dir = 'd'; sauver(); return; }
   const m = MAISONS.find(q => q.x === (H.x / TS | 0) - 1); if (!m) return; H.y = (m.y + 3) * TS + 8; H.dir = 'd'; lacher(); if (m.id === 'chezmoi') vaMaison(); else ({ defunts: pDefunts, salle: pSalle, garage: pGarage })[m.id](); };
-const maj = dt => { time += dt; secousse -= dt; if (scene === 'title') { cam.x = (Math.sin(time * .12) * .5 + .5) * (mw * TS - W); cam.y = 24; majHabitants(dt); return; }
+const maj = dt => { time += dt; secousse -= dt; if (scene === 'title') { cam.x = borne((Math.sin(time * .12) * .5 + .5) * (mw * TS - W), mw * TS, W); cam.y = borne(24, mh * TS, HH); majHabitants(dt); return; }
   if (gel > 0) { gel -= dt; return; } // arrêt très bref quand la faux touche : le coup a du poids
   if (fige > 0) { fige -= dt; majFx(dt); return; }
   cibleA = proche(); if (talk) { if (inp.tap) suite(); inp.tap = inp.b = inp.c = false; majHabitants(dt); return; }
@@ -347,7 +351,28 @@ const maj = dt => { time += dt; secousse -= dt; if (scene === 'title') { cam.x =
   majFx(dt); camera(); };
 // Recharge affichée sur les boutons : un voile qui se retire et les secondes restantes.
 const recharge = () => { const d = scene === 'donjon'; for (const [id, r, t] of [['bA', cibleA ? 0 : H.cd, LATENCE.attaque], ['bB', H.dcd, LATENCE.esquive], ['bC', H.rcd, LATENCE.reveil]]) { const b = $(id), v = d && r > 0 ? r : 0, p = String(Math.ceil(v / t * 60)); if (b.dataset.p === p) continue; if (p === '0' && b.dataset.p) { b.classList.remove('pret'); void b.offsetWidth; b.classList.toggle('pret', d); } b.dataset.p = p; b.style.setProperty('--p', p / 60); b.classList.toggle('attend', v > 0); b.querySelector('i').textContent = v > 0 ? Math.ceil(v) : ''; }
-  if (d) { const l = cibleA ? 'Ouvrir' : 'Frapper'; if ($('aLab').textContent !== l) $('aLab').textContent = l; } };
+  // Le bouton d'action change de dessin et de couleur : faux en donjon, bulle pour parler, main pour ramasser ou utiliser.
+  const ic = iconeA(), b = $('bA'); if (b.dataset.i !== ic) { b.dataset.i = ic; dessineIcone(b.querySelector('canvas'), ic); }
+  const mot = talk ? 'Suite' : cibleA ? cibleA.mot : d ? 'Frapper' : 'Parler'; if (b.dataset.mot !== mot) { b.dataset.mot = mot; b.setAttribute('aria-label', mot); }
+  b.classList.toggle('vide', !d && !cibleA && !talk); $('bB').classList.toggle('vide', !d); $('bC').classList.toggle('vide', !d); };
+const iconeA = () => talk ? 'bulle' : cibleA ? cibleA.icone : scene === 'donjon' ? 'faux' : 'bulle';
+const dessineIcone = (c, n) => { const im = PIX.icone(n); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); };
+dessineIcone($('bB').querySelector('canvas'), 'chaussure'); dessineIcone($('bC').querySelector('canvas'), 'rite');
+// ---------------- bandeau sous l'écran : niveau, lueurs, équipe ----------------
+const ecris = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+const remplit = (el, v) => { const p = Math.round(clamp(v, 0, 1) * 100) + '%'; if (el.dataset.v !== p) { el.dataset.v = p; el.style.setProperty('--v', p); } };
+let cases = null;
+const bandeau = () => { const jeu = scene !== 'title', d = scene === 'donjon'; $('shell').classList.toggle('accueil', !jeu); if (!jeu) return;
+  ecris($('niv'), 'Niv. ' + save.lvl); remplit($('xp'), save.xp / xpHero()); ecris($('bourse'), String(save.lueurs)); ecris($('pts'), '+' + save.pts); $('pts').hidden = !save.pts;
+  ecris($('pv'), scene === 'donjon' ? Math.max(0, Math.ceil(H.hp)) + ' / ' + Math.round(H.max) : ''); $('vie').hidden = !d; remplit($('vie').querySelector('.jauge'), H.hp / H.max);
+  const cle = save.equipe.join(); if (cle !== cases) { cases = cle;
+    $('equipe').innerHTML = save.equipe.map(id => `<div style="--c:${RARETES[DEF[id].rarete].c}" title="${DEF[id].nom}"><canvas width="18" height="17"></canvas><u></u><i class="jauge"></i></div>`).join('');
+    save.equipe.forEach((id, i) => $('equipe').children[i].querySelector('canvas').getContext('2d').drawImage(PIX.person(DEF[id], id, 'd', 0), -1, 0)); }
+  save.equipe.forEach((id, i) => { const c = $('equipe').children[i], a = d && allies.find(z => z.id === id), v = a ? a.hp / a.max : 1; remplit(c.lastChild, v); c.classList.toggle('ko', !!(a && a.ko)); c.classList.toggle('bas', !!a && !a.ko && v < .3); ecris(c.querySelector('u'), a && a.ko ? String(Math.ceil(a.ko)) : ''); });
+  $('shell').classList.toggle('danger', d && H.hp > 0 && H.hp < H.max * .3);
+  let t = but; if (!t && scene === 'village') { const m = MAISONS.find(m => Math.hypot(m.x * TS + 24 - H.x, (m.y + 3) * TS - H.y) < 40); if (m) t = `${m.nom} : ${m.aide}`; }
+  ecris($('goal'), t); $('goal').hidden = !t || !!talk;
+  const b = run && run.boss, vu = d && b && !b.dort && b.hp > 0; $('boss').hidden = !vu; if (vu) remplit($('boss').querySelector('.jauge'), b.hp / b.max); $('carte').hidden = !d; };
 
 const ombre = (x, y, w = 10) => { R(g, x - w / 2, y - 1, w, 3, '#17133a44'); };
 const perso = (d, e, dir, aura) => { const fr = e.pas ? (Math.floor(e.pas) % 2) + 1 : 0; const im = PIX.person(d, d.cle || d.id, dir, fr, aura); ombre(e.x, e.y); let ox = 0, oy = 0; if (e.anim > 0) { ox = dir === 'r' ? 2 : dir === 'l' ? -2 : 0; oy = dir === 'd' ? 2 : dir === 'u' ? -2 : 0; } g.drawImage(im, Math.round(e.x) - 10 + ox, Math.round(e.y) - 19 + oy); return im; };
@@ -399,9 +424,13 @@ const FX = {
   n: f => { if (f.f.mort) { f.t = 0; return; } const w = f.s.length * 4, x = clamp(f.f.x - w / 2, cam.x + 2, cam.x + W - w - 2) | 0, y = f.f.y - ENNEMIS[f.f.type].haut - 15 | 0; R(g, x - 2, y - 2, w + 3, 9, '#17133a'); txt(g, f.s, x, y, '#ffd84a'); },
 };
 const dessine = () => { let cx = Math.round(cam.x), cy = Math.round(cam.y); if (secousse > 0) { cx += rnd(-2, 2) | 0; cy += rnd(-2, 2) | 0; }
-  g.setTransform(1, 0, 0, 1, 0, 0); R(g, 0, 0, W, HH, scene === 'donjon' ? '#2b2350' : '#17133a'); g.translate(-cx, -cy); g.drawImage(layer, 0, 0); for (const f of fx) if (SOL[f.k]) SOL[f.k](f, f.t / f.d);
+  g.setTransform(1, 0, 0, 1, 0, 0); R(g, 0, 0, W, HH, scene === 'donjon' ? '#2b2350' : '#17133a'); g.translate(-cx, -cy);
+  const dehors = []; // la forêt continue autour du village quand l'écran est plus grand que lui
+  if (scene === 'village' || scene === 'title') for (let y = Math.floor(cy / TS); y * TS < cy + HH + 8; y++) for (let x = Math.floor(cx / TS); x * TS < cx + W; x++) if (at(x, y) === null) { PIX.grass(g, x * TS, y * TS, Math.abs(x * 7 + y * 13) % 23); dehors.push([x, y]); }
+  g.drawImage(layer, 0, 0); for (const f of fx) if (SOL[f.k]) SOL[f.k](f, f.t / f.d);
   const L = []; const add = (y, f) => L.push([y, f]), visible = (x, y, m = 40) => x > cx - m && x < cx + W + m && y > cy - m && y < cy + HH + m + 20;
   if (scene === 'village' || scene === 'title') { for (let y = cy / TS - 1 | 0; y < (cy + HH) / TS + 2; y++) for (let x = cx / TS - 1 | 0; x < (cx + W) / TS + 1; x++) { const c = at(x, y); if (PIX.prop[c]) add(y * TS + 14, () => PIX.prop[c](g, x * TS, y * TS)); if (c === '~' && (x * 5 + y * 3 + (time * 1.5 | 0)) % 9 === 0) R(g, x * TS + 5, y * TS + 8, 4, 1, '#fff'); }
+    for (const [x, y] of dehors) add(y * TS + 14, () => PIX.prop.T(g, x * TS, y * TS));
     for (const m of MAISONS) add((m.y + 3) * TS - 2, () => { g.drawImage(PIX.house(m), m.x * TS - 6, m.y * TS - 17); });
     for (const h of habitants) add(h.y, () => { perso(DEF[h.id], h, h.dir); if (h.act === 'dodo') txt(g, 'Z', h.x + 7 + (time * 2 | 0) % 2, h.y - 24 - (time * 3 | 0) % 3, '#fff'); }); }
   for (const o of objs) add(o.y, () => { o.k === 'stele' ? PIX.grave(g, o.x - 8, o.y - 13, o.fait) : PIX.chest(g, o.x - 8, o.y - 13, o.fait); if (o.k === 'stele' && !o.fait) PIX.soul(g, o.x - 4, o.y - 27 + Math.sin(time * 3) * 2); });
@@ -417,20 +446,19 @@ const dessine = () => { let cx = Math.round(cam.x), cy = Math.round(cam.y); if (
   L.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
   for (const s of shots) { if (s.k) { dessineTir(s); continue; } R(g, s.x - 2, s.y - 2, 5, 5, '#17133a'); R(g, s.x - 1, s.y - 1, 3, 3, s.c); }
   for (const f of fx) { if (f.k === 'p') R(g, f.x, f.y, 2, 2, f.c); if (f.k === 't') { txt(g, f.s, (f.x | 0) + 1, (f.y | 0) + 1, '#17133a'); txt(g, f.s, f.x | 0, f.y | 0, f.c); } if (FX[f.k]) FX[f.k](f, f.t / f.d); if (f.k === 'o') cercle(f.x, f.y, f.r * (1 - f.t * .9), f.c); if (f.k === 'l') { const n = 12; for (let i = 0; i <= n; i++) R(g, f.x + (f.x2 - f.x) * i / n + rnd(-2, 2), f.y + (f.y2 - f.y) * i / n + rnd(-2, 2), 2, 2, f.c); } }
-  if (cibleA && !talk && scene !== 'title') { const y = cibleA.y - 26 + Math.sin(time * 5); R(g, cibleA.x - 6, y, 12, 11, '#17133a'); R(g, cibleA.x - 5, y + 1, 10, 9, '#ffd84a'); txt(g, 'A', cibleA.x - 1 | 0, y + 3 | 0, '#17133a'); }
+  if (cibleA && !talk && scene !== 'title') { const im = PIX.icone(iconeA()); g.drawImage(im, Math.round(cibleA.x - 9), Math.round(cibleA.y - 30 + Math.sin(time * 5) * 1.5)); }
   if (scene === 'village' && !Object.keys(save.defunts).length && !talk) { const m = MAISONS[0], x = m.x * TS + 24, y = (m.y + 3) * TS, d = Math.hypot(x - H.x, y - H.y); if (d > 60) { const q = Math.atan2(y - H.y, x - H.x); fleche(H.x + Math.cos(q) * 22, H.y - 8 + Math.sin(q) * 22); } else fleche(x, y - 34 + Math.sin(time * 5) * 2); }
-  g.setTransform(1, 0, 0, 1, 0, 0); if (scene === 'donjon') hud(); recharge(); };
+  g.setTransform(1, 0, 0, 1, 0, 0); if (scene === 'donjon') hud(); recharge(); bandeau(); };
 const fleche = (x, y) => { R(g, x - 3, y - 3, 7, 7, '#17133a'); R(g, x - 2, y - 2, 5, 5, '#ffd84a'); };
 const cercle = (x, y, r, c, plein) => { if (plein) { for (let j = -r; j <= r; j += 2) { const w = Math.sqrt(r * r - j * j) | 0; R(g, x - w, y + j, w * 2, 2, c); } return; } const n = Math.max(12, r * 1.4 | 0); for (let i = 0; i < n; i++) { const a = i / n * 6.28; R(g, x + Math.cos(a) * r, y + Math.sin(a) * r, 2, 2, c); } };
-const hud = () => { const barre = (x, y, w, v, c) => { R(g, x, y, w + 2, 6, '#17133a'); R(g, x + 1, y + 1, w, 4, '#4a3c68'); R(g, x + 1, y + 1, w * clamp(v, 0, 1), 4, c); R(g, x + 1, y + 1, w * clamp(v, 0, 1), 1, '#ffffff66'); };
-  PIX.heart(g, 3, 3, '#ff4f8b'); barre(12, 3, 46, H.hp / H.max, '#ff4f8b'); PIX.soul(g, 3, 11, '#8ff3ee'); barre(12, 12, 34, 1 - Math.max(0, H.rcd) / LATENCE.reveil, H.rcd <= 0 ? '#5fe0d8' : '#56789a'); const s = String(save.lueurs); R(g, 4, 23, 4, 4, '#17133a'); R(g, 5, 23, 2, 4, '#ffd84a'); R(g, 4, 24, 4, 2, '#ffd84a'); R(g, 11, 21, s.length * 4 + 1, 8, '#17133a'); txt(g, s, 12, 23, '#ffd84a');
-  const ox = W - (mw >> 1) - 4, oy = 3; R(g, ox - 1, oy - 1, (mw >> 1) + 3, (mh >> 1) + 3, '#17133acc'); const B = run.G.boss; for (let y = 0; y < mh; y += 2) for (let x = 0; x < mw; x += 2) { const i = x + y * mw; if (!run.vu[i]) continue; if (at(x, y) || at(x + 1, y) || at(x, y + 1)) R(g, ox + x / 2, oy + y / 2, 1, 1, x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.h ? '#e5484d' : '#b9a7d8'); }
-  for (const o of objs) if (!o.fait && run.vu[(o.x / TS | 0) + (o.y / TS | 0) * mw]) R(g, ox + o.x / 32, oy + o.y / 32, 2, 2, o.k === 'stele' ? '#8ff3ee' : '#ffd84a'); if ((time * 4 | 0) % 2) R(g, ox + H.x / 32, oy + H.y / 32, 2, 2, '#fff');
-  const b = run.boss; if (b && !b.dort && b.hp > 0) { R(g, 14, HH - 10, 132, 7, '#17133a'); R(g, 15, HH - 9, 130, 5, '#4a3c68'); R(g, 15, HH - 9, 130 * b.hp / b.max, 5, '#e5484d'); txt(g, 'MINOTAURE', 63, HH - 17, '#17133a'); txt(g, 'MINOTAURE', 62, HH - 18, '#fff'); } };
+// La mini-carte a son propre petit écran, sous le bouton Menu.
+const hud = () => { const c = $('carte'), m = c.getContext('2d'); if (c.width !== mw >> 1) { c.width = mw >> 1; c.height = mh >> 1; } m.clearRect(0, 0, c.width, c.height);
+  const B = run.G.boss; for (let y = 0; y < mh; y += 2) for (let x = 0; x < mw; x += 2) { const i = x + y * mw; if (!run.vu[i]) continue; if (at(x, y) || at(x + 1, y) || at(x, y + 1)) R(m, x / 2, y / 2, 1, 1, x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.h ? '#e5484d' : '#b9a7d8'); }
+  for (const o of objs) if (!o.fait && run.vu[(o.x / TS | 0) + (o.y / TS | 0) * mw]) R(m, o.x / 32, o.y / 32, 2, 2, o.k === 'stele' ? '#8ff3ee' : '#ffd84a'); if ((time * 4 | 0) % 2) R(m, H.x / 32, H.y / 32, 2, 2, '#fff'); };
 
 // ---------------- panneaux ----------------
 const panelOpen = () => !$('panel').hidden; let apres = null;
-const ouvrir = (titre, html, onClose) => { lacher(); $('ph').textContent = titre; $('pb').innerHTML = html; $('panel').hidden = false; $('close').textContent = 'Fermer'; apres = onClose || null; $('pb').scrollTop = 0; $('close').focus({ preventScroll: true }); };
+const ouvrir = (titre, html, onClose) => { lacher(); $('ph').textContent = titre; $('pb').innerHTML = html; $('panel').hidden = false; $('onglets').hidden = true; $('close').textContent = 'Fermer'; apres = onClose || null; $('pb').scrollTop = 0; $('close').focus({ preventScroll: true }); };
 const fermer = () => { if (!panelOpen()) return; $('panel').hidden = true; $('pb').innerHTML = ''; inp.tap = false; sauver(); const f = apres; apres = null; f && f(); };
 $('close').onclick = fermer; $('menu').onclick = () => { audio(); if (scene !== 'title' && !fige) menuPause(); };
 const agir = f => { $('pb').onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) f(b.dataset.f, b.dataset.v, b); }; };
@@ -441,27 +469,60 @@ const lit = () => { ouvrir('Où veux-tu rêver ?', REVES.map((r, i) => `<button 
   $('pb').querySelectorAll('canvas[data-b]').forEach(c => PIX.bio(c.getContext('2d'), +c.dataset.b, 0, 0, 48, 42)); agir(() => { fermer(); vaDonjon(); }); };
 const pSalle = () => { ouvrir('Salle de sport', `<p>Tu développes ton personnage ici. <b class="purse">${save.pts} point${save.pts > 1 ? 's' : ''} à répartir</b></p>` + Object.entries(STATS).map(([k, s]) => `<div class="row stat"><div><strong>${s.nom}</strong><small>${s.effet}</small><small>Renforce : ${DEFUNTS.filter(d => d.aff === k && save.defunts[d.id]).map(d => d.nom).join(', ') || 'personne de ton équipe pour l\'instant'}</small></div><span class="val">${save.stats[k]}</span><button class="act y" data-f="plus" data-v="${k}" aria-label="Ajouter un point en ${s.nom}" ${save.pts ? '' : 'disabled'}>+</button></div>`).join('') + `<button class="act" data-f="zero">Tout redistribuer (gratuit)</button>`);
   agir((f, v) => { if (f === 'plus' && save.pts) { save.stats[v]++; save.pts--; SON.prend(); } if (f === 'zero') { for (const k in save.stats) { save.pts += save.stats[k]; save.stats[k] = 0; } } sauver(); refaire(pSalle); }); };
+const possedes = () => DEFUNTS.filter(d => save.defunts[d.id]);
+const jauge = (v, c) => `<i class="jauge" style="--v:${Math.round(clamp(v, 0, 1) * 100)}%;--c:${c}"></i>`;
+const etoiles = n => `<span class="etoiles" role="img" aria-label="${n} étoile${n > 1 ? 's' : ''} sur 5">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
+const carte = (d, q) => { const r = RARETES[d.rarete]; return `<strong>${d.nom}, ${d.metier.toLowerCase()}</strong><small class="ligne"><b style="color:${r.c}">${r.nom}</b><b>Niveau ${q.lvl}</b>${etoiles(q.et)}</small>`; };
 const prixDef = q => 10 + q.lvl * 8;
-const pDefunts = () => { const l = DEFUNTS.filter(d => save.defunts[d.id]); ouvrir('Maison des défunts', bourse() + (l.length ? `<p>Équipe : ${save.equipe.length} sur ${MAX_EQUIPE}. Un doublon trouvé en rêve donne des étoiles.</p>` : '<p>Personne ne vit encore ici. Va dormir, ils t\'attendent en rêve.</p>') + l.map(d => { const q = save.defunts[d.id], on = save.equipe.includes(d.id), r = RARETES[d.rarete], p = prixDef(q), bon = save.stats[d.aff] * 6; return `<div class="row"><canvas data-d="${d.id}"></canvas><div><strong>${d.nom}, ${d.metier.toLowerCase()}</strong><small style="color:${r.c};font-weight:700">${r.nom}, niveau ${q.lvl}, ${q.et} étoile${q.et > 1 ? 's' : ''} sur 5</small><small>${d.desc}</small><small>Lié à ta ${STATS[d.aff].nom} : +${bon} % grâce à ton build</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${d.id}">${on ? 'Laisser au village' : 'Mettre dans l\'équipe'}</button><button class="act" data-f="up" data-v="${d.id}" ${save.lueurs < p ? 'disabled' : ''}>Niveau +1 (${p} lueurs)</button></div></div>`; }).join('').replaceAll('Lié à ta Esprit', 'Lié à ton Esprit').replaceAll('Lié à ta Lien', 'Lié à ton Lien') + `<h3>Collection : ${l.length} sur ${TOTAL_DEFUNTS}</h3><p>${DEFUNTS.length} défunts existent déjà dans cette version.</p><div class="dex">${Array.from({ length: TOTAL_DEFUNTS }, (_, i) => { const d = DEFUNTS[i]; return `<div>${d && save.defunts[d.id] ? `<canvas data-d="${d.id}"></canvas>` : i + 1}</div>`; }).join('')}</div>`); portraits();
+const pDefunts = () => { const l = possedes(); ouvrir('Maison des défunts', bourse() + (l.length ? `<p>Équipe : ${save.equipe.length} sur ${MAX_EQUIPE}. Un doublon trouvé en rêve donne des étoiles.</p>` : '<p>Personne ne vit encore ici. Va dormir, ils t\'attendent en rêve.</p>') + l.map(d => { const q = save.defunts[d.id], on = save.equipe.includes(d.id), p = prixDef(q), bon = save.stats[d.aff] * 6; return `<div class="row${on ? ' choisi' : ''}"><canvas data-d="${d.id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small><small>Lié à ta ${STATS[d.aff].nom} : +${bon} % grâce à ton build</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${d.id}">${on ? 'Laisser au village' : 'Mettre dans l\'équipe'}</button><button class="act" data-f="up" data-v="${d.id}" ${save.lueurs < p ? 'disabled' : ''}>Niveau +1 (${p} lueurs)</button></div></div>`; }).join('').replaceAll('Lié à ta Esprit', 'Lié à ton Esprit').replaceAll('Lié à ta Lien', 'Lié à ton Lien') + '<p>Ta collection complète est dans le Menu, onglet Collection.</p>'); portraits();
   agir((f, v) => { const q = save.defunts[v]; if (f === 'eq') { if (save.equipe.includes(v)) save.equipe = save.equipe.filter(i => i !== v); else if (save.equipe.length < MAX_EQUIPE) save.equipe.push(v); } if (f === 'up' && save.lueurs >= prixDef(q)) { save.lueurs -= prixDef(q); q.lvl++; SON.niveau(); } sauver(); refaire(pDefunts); }); };
 const pGarage = () => { const li = t => Object.keys(save.objets).filter(k => OBJETS[k].type === t).map(k => { const o = OBJETS[k], n = save.objets[k], on = save[t] === k, p = 20 + n * 20, nul = k === 'pyjama'; return `<div class="row" style="grid-template-columns:minmax(0,1fr)"><div><strong>${o.nom}${n ? ' +' + n : ''}</strong><small>${o.desc}</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${k}" ${on ? 'disabled' : ''}>${on ? 'Équipé' : 'Équiper'}</button>${nul ? '' : `<button class="act" data-f="up" data-v="${k}" ${save.lueurs < p || n >= 9 ? 'disabled' : ''}>Améliorer : ${t === 'arme' ? `+${2 * FORCE_FAUX} dégâts` : '+6 vie'} (${p} lueurs)</button>`}</div></div>`; }).join('');
   ouvrir('Garage', bourse() + '<h3>Armes</h3>' + li('arme') + '<h3>Armures</h3>' + li('armure')); agir((f, v) => { const n = save.objets[v], p = 20 + n * 20; if (f === 'eq') save[OBJETS[v].type] = v; if (f === 'up' && save.lueurs >= p && n < 9) { save.lueurs -= p; save.objets[v]++; SON.niveau(); } sauver(); refaire(pGarage); }); };
-let sur = 0;
-const menuPause = () => { sur = 0; const C = calc(); ouvrir('Pause', `<p><b class="purse">Niveau ${save.lvl}</b>, ${save.xp | 0} sur ${xpHero()} d'expérience. ${C.vie} de vie, ${C.deg} de dégâts. ${save.lueurs} lueurs.</p>
-<h3>Commandes</h3><dl class="keys"><dt>Croix</dt><dd>Bouger (flèches ou ZQSD)</dd><dt>A</dt><dd>Frapper, parler, ouvrir (espace). Un coup toutes les ${LATENCE.attaque} secondes</dd><dt>B</dt><dd>Esquiver sans prendre de dégâts (majuscule). Recharge : ${LATENCE.esquive} secondes</dd><dt>C</dt><dd>Réveil : relève les défunts tombés, soigne et blesse les ennemis proches (E). Recharge : ${LATENCE.reveil} secondes</dd></dl>
-<div class="acts"><button class="act y" data-f="x">Continuer</button><button class="act" data-f="son">Son : ${save.son ? 'activé' : 'coupé'}</button>${scene === 'donjon' ? '<button class="act" data-f="out">Se réveiller (tu gardes tout)</button>' : ''}<button class="act" data-f="reset">Recommencer à zéro</button></div><p style="margin-top:16px"><claude-share></claude-share> <claude-comment></claude-comment></p>`);
-  agir((f, v, b) => { if (f === 'x') fermer(); if (f === 'son') { save.son = !save.son; b.textContent = 'Son : ' + (save.son ? 'activé' : 'coupé'); } if (f === 'out') { fermer(); if (run && !run.fini) { run.fini = true; bilan(false, true); } } if (f === 'reset') { if (!sur++) b.textContent = 'Tout effacer ? Appuie encore'; else { save = neuf(save.gen + 1); apres = null; fermer(); debut(); } } }); };
+// Le menu : quatre onglets. On y consulte tout, les améliorations restent dans les maisons du village.
+const plein = () => { try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch (e) {} };
+let sur = 0, onglet = 'equipe', fiche = null;
+const ONGLETS = {
+  equipe: ['Équipe', () => save.equipe.length ? `<p>${save.equipe.length} défunt${save.equipe.length > 1 ? 's' : ''} sur ${MAX_EQUIPE} à tes côtés.</p>` + save.equipe.map(id => { const d = DEF[id], q = save.defunts[id], a = scene === 'donjon' && allies.find(z => z.id === id);
+      return `<div class="row"><canvas data-d="${id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small>${a ? `<small class="mesure"><span>${a.ko ? 'À terre' : 'Vie'}</span>${jauge(a.hp / a.max, '#8ff3ee')}</small>` : ''}<small class="mesure"><span>Exp.</span>${jauge(q.xp / xpDef(q.lvl), '#ffd84a')}</small></div></div>`; }).join('') + '<p>Pour changer ton équipe : la maison des défunts, toit violet.</p>'
+    : `<p>${possedes().length ? 'Ton équipe est vide. Compose-la dans la maison des défunts, toit violet.' : 'Personne pour l\'instant. Dors dans ta maison, toit rouge : ils t\'attendent en rêve.'}</p>`],
+  heros: ['Héros', () => { const C = calc(), o = k => `<strong>${OBJETS[save[k]].nom}${save.objets[save[k]] ? ' +' + save.objets[save[k]] : ''}</strong><small>${OBJETS[save[k]].desc}</small>`;
+    return `<div class="row"><canvas data-h></canvas><div><strong>Niveau ${save.lvl}</strong><small class="mesure"><span>Exp.</span>${jauge(save.xp / xpHero(), '#ffd84a')}<span>${save.xp | 0}/${xpHero()}</span></small></div></div>
+<div class="chiffres"><div><b>${C.vie}</b>Vie</div><div><b>${C.deg}</b>Dégâts</div>${Object.entries(STATS).map(([k, t]) => `<div><b>${save.stats[k]}</b>${t.nom}</div>`).join('')}</div>
+${save.pts ? `<p class="purse">${save.pts} point${save.pts > 1 ? 's' : ''} à répartir à la salle de sport, toit bleu.</p>` : ''}
+<h3>Équipement</h3><div class="row seul"><div>${o('arme')}</div></div><div class="row seul"><div>${o('armure')}</div></div>`; }],
+  dex: ['Collection', () => { const n = possedes().length, d = fiche && DEF[fiche], q = d && save.defunts[fiche];
+    return `<div class="compte"><strong>${n} sur ${TOTAL_DEFUNTS}</strong>${jauge(n / TOTAL_DEFUNTS, '#ffd84a')}</div>${q ? `<div class="row"><canvas data-d="${d.id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small></div></div>` : `<p>${n ? 'Touche un défunt pour voir sa fiche.' : 'Chaque défunt rencontré en rêve prendra sa place ici.'}</p>`}
+<div class="dex">${Array.from({ length: TOTAL_DEFUNTS }, (_, i) => { const e = DEFUNTS[i]; return e && save.defunts[e.id] ? `<button data-f="fiche" data-v="${e.id}" aria-label="${e.nom}" aria-pressed="${fiche === e.id}" style="--c:${RARETES[e.rarete].c}"><canvas data-d="${e.id}"></canvas></button>` : `<div>${i + 1}</div>`; }).join('')}</div><p>${DEFUNTS.length} défunts existent déjà dans cette version.</p>`; }],
+  options: ['Options', () => `<div class="acts"><button class="act" data-f="son">Son : ${save.son ? 'activé' : 'coupé'}</button>${document.fullscreenEnabled ? `<button class="act" data-f="plein">${document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}</div>
+<h3>Commandes</h3><dl class="keys"><dt>Croix</dt><dd>Bouger <kbd>Flèches</kbd> <kbd>ZQSD</kbd></dd><dt><canvas data-i="faux"></canvas></dt><dd>Frapper en donjon. Devient une bulle pour parler, une main pour ramasser ou utiliser <kbd>Espace</kbd><br>Recharge : ${LATENCE.attaque} secondes</dd><dt><canvas data-i="chaussure"></canvas></dt><dd>Esquiver sans prendre de dégâts <kbd>Maj</kbd><br>Recharge : ${LATENCE.esquive} secondes</dd><dt><canvas data-i="rite"></canvas></dt><dd>Réveil : relève les défunts tombés, soigne et blesse les ennemis proches <kbd>E</kbd><br>Recharge : ${LATENCE.reveil} secondes</dd></dl>
+<h3>Partie</h3><div class="acts"><button class="act" data-f="reset">Recommencer à zéro</button></div><p><claude-share></claude-share> <claude-comment></claude-comment></p>`],
+};
+const menuPause = () => { sur = 0; ouvrir('Menu', (ONGLETS[onglet][1])() + (scene === 'donjon' ? '<div class="acts sortie"><button class="act" data-f="out">Quitter le rêve (tu gardes tout)</button></div>' : ''));
+  $('onglets').hidden = false; $('onglets').innerHTML = Object.entries(ONGLETS).map(([k, [n]]) => `<button role="tab" data-o="${k}" aria-selected="${k === onglet}">${n}</button>`).join(''); portraits();
+  const h = $('pb').querySelector('canvas[data-h]'); if (h) { h.width = 20; h.height = 22; h.getContext('2d').drawImage(PIX.person(PIX.HERO, 'hero', 'd', 0), 0, 0); }
+  $('pb').querySelectorAll('canvas[data-i]').forEach(c => dessineIcone(c, c.dataset.i));
+  agir((f, v, b) => { if (f === 'plein') { document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : plein(); fermer(); } if (f === 'fiche') { fiche = v; refaire(menuPause); } if (f === 'son') { save.son = !save.son; b.textContent = 'Son : ' + (save.son ? 'activé' : 'coupé'); } if (f === 'out') { fermer(); if (run && !run.fini) { run.fini = true; bilan(false, true); } } if (f === 'reset') { if (!sur++) b.textContent = 'Tout effacer ? Appuie encore'; else { save = neuf(save.gen + 1); apres = null; fiche = null; onglet = 'equipe'; fermer(); debut(); } } }); };
+const vaOnglet = k => { onglet = k; SON.mot(); menuPause(); $('onglets').querySelector('[aria-selected=true]').focus({ preventScroll: true }); };
+$('onglets').onclick = e => { const b = e.target.closest('[data-o]'); if (b) vaOnglet(b.dataset.o); };
+$('onglets').addEventListener('keydown', e => { const p = { ArrowRight: 1, ArrowLeft: -1 }[e.code]; if (!p) return; const l = Object.keys(ONGLETS); e.preventDefault(); vaOnglet(l[(l.indexOf(onglet) + p + l.length) % l.length]); });
 const bilan = (ok, choix) => { if (scene !== 'donjon') return; const n = {}; run.ames.forEach(i => n[i] = (n[i] || 0) + 1); const l = Object.entries(n); lacher();
   ouvrir(ok ? 'Le Minotaure est vaincu' : choix ? 'Tu ouvres les yeux' : 'Réveil en sursaut', `<p>${ok ? 'Tu as retrouvé <b class="purse">le courage</b>, la première des 4 valeurs. Le prochain rêve en Grèce sera plus corsé.' : 'Tu gardes tout ce que tu as trouvé : défunts, expérience et lueurs.'}</p><p>${run.tues} ennemi${run.tues > 1 ? 's' : ''} dissipé${run.tues > 1 ? 's' : ''}, ${run.lueurs} lueurs gagnées.</p>` + (l.length ? '<h3>Rencontres de la nuit</h3>' + l.map(([i, q]) => `<div class="row"><canvas data-d="${i}"></canvas><div><strong>${DEF[i].nom}${q > 1 ? ' x' + q : ''}</strong><small>${DEF[i].desc}</small></div></div>`).join('') : '') + '<button class="go" data-f="x">Se lever</button>', () => { vaMaison(true); sauver(); });
   portraits(); agir(fermer); };
 
 // ---------------- démarrage ----------------
 const debut = () => { vaVillage(DEPART.x * TS + 8, DEPART.y * TS + 8); H.dir = 'u'; if (!save.intro) parler(INTRO, () => { save.intro = true; sauver(); }); };
-const taille = () => { const d = window.devicePixelRatio || 1, land = innerWidth > innerHeight, mW = land ? innerWidth - 390 : innerWidth - 40, mH = land ? innerHeight - 40 : innerHeight - 40 - 250; const k = Math.max(1, Math.floor(Math.min(mW * d / W, mH * d / HH))); $('view').style.width = W * k / d + 'px'; $('view').style.height = HH * k / d + 'px'; cv.style.width = W * k / d + 'px'; cv.style.height = HH * k / d + 'px'; };
+// Sans écran tactile, la croix disparaît et les boutons montrent les touches du clavier. Un doigt posé sur l'écran les fait revenir.
+document.body.classList.toggle('clavier', !navigator.maxTouchPoints && !matchMedia('(any-pointer:coarse)').matches);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && document.body.classList.contains('clavier')) { document.body.classList.remove('clavier'); taille(); } }, true);
+// Le jeu remplit tout l'écran. L'échelle est un nombre entier de vrais pixels, pour garder des dessins nets ; la vue s'adapte à la forme de l'écran.
+const taille = () => { const d = window.devicePixelRatio || 1, w = Math.round(innerWidth * d), h = Math.round(innerHeight * d), k = Math.max(1, Math.floor(Math.min(w, h) / 150)), debout = h > w;
+  W = Math.ceil(w / k); HH = Math.ceil(h / k); cv.width = W; cv.height = HH; cv.style.width = W * k / d + 'px'; cv.style.height = HH * k / d + 'px';
+  const tactile = !document.body.classList.contains('clavier'), px = k / d; MARGE = debout ? [Math.round(90 / px), Math.round((tactile ? 210 : 80) / px)] : [0, 0]; if (map) camera(true); };
 addEventListener('resize', taille); taille();
 save = lire(); vaVillage(DEPART.x * TS, DEPART.y * TS); scene = 'title'; $('goal').hidden = true; if (save.intro) $('play').textContent = 'Continuer';
 const pret = connecter();
-$('play').onclick = async () => { audio(); $('play').disabled = true; $('play').textContent = 'Chargement'; await Promise.race([pret, new Promise(r => setTimeout(r, 2500))]); $('title').hidden = true; debut(); };
+$('play').onclick = async () => { audio(); if (!document.body.classList.contains('clavier')) plein(); // sur téléphone, le jeu prend tout l'écran si le navigateur l'accepte
+  $('play').disabled = true; $('play').textContent = 'Chargement'; await Promise.race([pret, new Promise(r => setTimeout(r, 2500))]); $('title').hidden = true; debut(); };
 let last = 0; const boucle = t => { requestAnimationFrame(boucle); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (!panelOpen()) maj(dt); dessine(); }; requestAnimationFrame(boucle);
 try { window.claude?.hot?.snapshot?.(() => { sauver(); return {}; }); } catch (e) {}
 

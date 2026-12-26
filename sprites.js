@@ -221,6 +221,14 @@ const dtile={
 const pillar=(c,x,y)=>{R(c,x+1,y+12,14,4,'#0003');col(c,x+3,y-9,24)};
 const grave=(c,x,y,done)=>{R(c,x+1,y+13,14,3,'#0003');R(c,x+2,y-1,12,15,'#17133a');R(c,x+3,y,10,13,done?'#8b8799':'#e9e4f5');R(c,x+5,y+3,6,1,'#17133a');R(c,x+7,y+2,2,6,done?'#5f5a70':'#5b3fc4');R(c,x+3,y+11,10,2,'#7fae5a');};
 const chest=(c,x,y,open)=>{R(c,x+1,y+3,14,12,'#17133a');R(c,x+2,y+4,12,5,open?'#17133a':'#c4844f');R(c,x+2,y+9,12,5,'#a5673c');R(c,x+7,y+7,2,4,'#ffd84a');if(open)R(c,x+2,y+1,12,3,'#c4844f')};
+// Les dessins des boutons, 18 x 18, cernés automatiquement d'un trait sombre.
+const ICONES={
+faux:['....wwwwwww.....','..wwwwwwwwwww...','.wwwllllllwwwb..','.wll.......wbb..','ww.........bb...','w.........bb....','.........bb.....','........bb......','.....b.bb.......','......bbb.......','......bb........','.....bb.........','....bb..........','...bb...........','..bb............','..b.............'],
+bulle:['................','..wwwwwwwwwwww..','.wwwwwwwwwwwwww.','.wwwwwwwwwwwwww.','.wwkkwwkkwwkkww.','.wwkkwwkkwwkkww.','.wwwwwwwwwwwwww.','.wwwwwwwwwwwwww.','..wwwwwwwwwwww..','....wwww........','...www..........','...w............'],
+main:['....ccccccc.....','....ccccccc.....','....sssssss.....','...sssssssss....','..sssssssssss...','.sssssssssssss..','.ssssssssssssss.','.s.sssssssssdss.','.s.ssdssdssd.ss.','...ss.ss.ss..s..','...ss.ss.ss.....','...ss.ss.ss.....','................','......yyy.......','.....yywyy......','......yyy.......'],
+chaussure:['......rr........','.....rrrr...r...','ll...rrrrrrrr...','.....rrrrrrwr...','.....rrrrrwrrr..','lll..rrrrwrrwr..','.....rrrrrrwrrr.','.....wwrrrrrrrrr','ll...wwwrrrrrwww','.....rrrrrrrwwww','.....wwwwwwwwwww','.lll.wwwwwwwwwww','......www..wwww.']};
+const icone=n=>n=='rite'?rite(1):cache('icone,'+n,()=>mk(18,18,c=>{const p={w:'#fff',l:'#c3cdf2',b:'#a5673c',k:'#17133a',s:'#f0c096',d:'#b87a52',c:'#5b3fc4',y:'#ffd84a',r:'#4db0f5'},I=ICONES[n];
+ for(const[i,j]of[[-1,0],[1,0],[0,-1],[0,1]])S(c,I.map(q=>q.replace(/[^.]/g,'k')),1+i,1+j,p);S(c,I,1,1,p)}));
 const bed=(c,x,y)=>{R(c,x,y,16,16,'#17133a');R(c,x+1,y+1,14,14,'#fff');R(c,x+3,y+2,10,4,'#dfe6ff');R(c,x+1,y+8,14,7,'#d93b72')};
-return {R,T,F,heart,star,soul,tree,bio,stars,mk,person,HERO,HERO_FRAPPE,white,enemy,boss,faux,hache,rite,mainOs,house,grass,vtile,prop,itile,drawInterior,dtile,pillar,grave,chest,bed,rng};
+return {icone,R,T,F,heart,star,soul,tree,bio,stars,mk,person,HERO,HERO_FRAPPE,white,enemy,boss,faux,hache,rite,mainOs,house,grass,vtile,prop,itile,drawInterior,dtile,pillar,grave,chest,bed,rng};
 })();

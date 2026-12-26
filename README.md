@@ -15,6 +15,7 @@ Première version jouable :
 - la faux spectrale du héros, qui apparaît à chaque attaque ;
 - des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s), réglables en haut de `donnees.js` ;
 - 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
+- un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - les améliorations du héros, des défunts et de l'équipement.
 
 Pas encore construits : les 3 autres mondes (moderne, extraterrestre, post-apocalyptique enneigé), les autres défunts et la musique.
@@ -26,9 +27,9 @@ Il n'y a rien à installer : télécharge le dossier et ouvre `index.html` dans 
 | Action | Téléphone | Clavier |
 | --- | --- | --- |
 | Se déplacer | croix à l'écran | flèches |
-| Frapper, parler | A | Espace, Entrée ou J |
-| Esquiver | B | Maj ou K |
-| Réveil (touche le sol, relève et soigne les défunts) | C | E ou L |
+| Frapper, parler, ramasser | bouton faux, bulle ou main (il change selon la situation) | Espace, Entrée ou J |
+| Esquiver | bouton chaussure, bleu | Maj ou K |
+| Réveil (touche le sol, relève et soigne les défunts) | bouton nécromancien, vert | E ou L |
 | Menu | Menu | Échap |
 
 ## Les fichiers

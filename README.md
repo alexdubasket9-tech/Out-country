@@ -10,7 +10,7 @@ Première version jouable :
 
 - le village, fait à la main, où vivent les défunts recrutés ;
 - la maison du héros, avec le lit qui sert à choisir le donjon ;
-- un donjon généré au hasard, la Grèce antique : un grand territoire de 30 lieux espacés (plages, port, villages pauvres et riches, ruines, théâtre, nécropole, rochers, oliveraies...), séparés par des falaises percées de passages, avec la mer d'un côté ;
+- un donjon généré au hasard, la Grèce antique : un grand territoire de 30 lieux espacés (acropoles en haut de grands escaliers, agora à portiques, port de pierre blanche, théâtre, stade, forge d'Héphaïstos, antre du Cyclope, jardin de Méduse, oliveraies...), séparés par des falaises percées de passages, avec la mer d'un côté ;
 - 5 flammes sacrées à trouver, puis à défendre contre 3 vagues de gardiens, pour ouvrir la porte du Minotaure, caché dans les falaises ;
 - des sources qui soignent l'équipe et servent de point de retour (2 secondes chances par rêve), des villageois cachés chez eux qui indiquent une flamme une fois sauvés, et une mini-carte qui se dévoile en explorant ;
 - 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Gorgone, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;

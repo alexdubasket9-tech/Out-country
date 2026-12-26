@@ -207,6 +207,7 @@ const vaDonjon = seed => {
   const base = 1 + save.victoires * 3; const autres = G.cells.filter(q => q.t === 'salle');
   if (!Object.keys(save.defunts).length) objs.push({ k: 'stele', x: H.x + 28, y: H.y, id: 'lysandre', q: G.cells[0] });
   for (const q of autres) if (q.L.tresor) objs.push(place(q, { k: q.L.tresor, q, hw: 7 }));
+  for (const t of G.tresors) objs.push({ k: 'coffre', x: t.x, y: t.y, q: t.q, hw: 7 }); // en haut des grands escaliers
   // Chaque lieu a ses gardiens. Près du départ ils sont moins nombreux, et les plus dangereux n'y sont pas.
   for (const q of autres) { const l = q.L.foes || []; if (!l.length) continue; const n = Math.max(2, l.length - (q.d < 2 ? 2 : q.d < 3 ? 1 : 0)) + Math.min(2, save.victoires); for (let i = 0; i < n; i++) { const k = l[i % l.length], niv = base + plusLoin(q); foes.push(place(q, faitEnnemi(q.d >= (ENNEMIS[k].des || 0) || k === 'cerbere' ? k : 'satyre', niv, { q }))); } }
   for (const q of G.patrouilles) { const k = pick(['satyre', 'spartoi', 'harpie']), n = q.d < 3 ? 2 : 3; for (let i = 0; i < n; i++) foes.push(place(q, faitEnnemi(q.d < 2 ? 'satyre' : k, base + plusLoin(q), { q }))); }

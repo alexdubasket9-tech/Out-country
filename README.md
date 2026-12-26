@@ -11,6 +11,8 @@ Première version jouable :
 - le village, fait à la main, où vivent les défunts recrutés ;
 - la maison du héros, avec le lit qui sert à choisir le donjon ;
 - un donjon généré au hasard, la Grèce antique, avec son boss ;
+- 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Gorgone, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;
+- la faux spectrale du héros, qui apparaît à chaque attaque et enchaîne trois coups ;
 - 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
 - les améliorations du héros, des défunts et de l'équipement.
 

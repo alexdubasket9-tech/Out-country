@@ -72,6 +72,7 @@ const bip = (f, d = .08, type = 'square', v = .035, to = 0) => {
   a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(a).connect(ac.destination); o.start(t); o.stop(t + d);
 };
 const SON = {
+  faux: k => { bip([520, 430, 640][k], .13, 'triangle', .07, 130); bip(1500, .06, 'square', .008, 500); }, griffe: () => bip(700, .09, 'sawtooth', .03, 200), sol: () => bip(90, .25, 'square', .05, 35), corde: () => bip(900, .06, 'triangle', .05, 300),
   coup: () => bip(300, .07, 'square', .03, 120), touche: () => bip(170, .08, 'sawtooth', .03, 70), aie: () => bip(120, .18, 'sawtooth', .05, 50),
   prend: () => bip(880, .06, 'square', .02, 1300), mot: () => bip(520, .04), esq: () => bip(500, .12, 'triangle', .06, 220),
   ame: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => bip(f, .14), i * 85)),
@@ -136,8 +137,9 @@ const tirage = (fort) => { const roll = () => { const l = DEFUNTS.filter(d => !f
   let id = roll(); if (save.defunts[id] && Math.random() < .5) id = roll(); return id; };
 
 // ---------------- monde ----------------
-let scene = 'title', map = null, mw = 0, mh = 0, layer = null, time = 0, run = null, fige = 0, secousse = 0;
-const H = { x: 0, y: 0, hp: 100, max: 100, en: 50, dir: 'd', ax: 0, ay: 1, pas: 0, cd: 0, dash: 0, dcd: 0, inv: 0, swing: 0, hw: 4 };
+let scene = 'title', map = null, mw = 0, mh = 0, layer = null, time = 0, run = null, fige = 0, gel = 0, secousse = 0;
+const H = { x: 0, y: 0, hp: 100, max: 100, en: 50, dir: 'd', ax: 0, ay: 1, pas: 0, cd: 0, dash: 0, dcd: 0, inv: 0, swing: 0, hw: 4,
+  faux: 0, fauxD: 1, combo: 0, tCombo: 0 }; // la faux : temps restant, durée, numéro du coup (0, 1, 2), dernier coup
 let allies = [], foes = [], shots = [], items = [], fx = [], objs = [], habitants = [];
 const cam = { x: 0, y: 0 };
 const solideVillage = c => 'THLBMS~'.includes(c), solideInt = c => '#lbp'.includes(c);
@@ -197,25 +199,28 @@ const genere = seed => { const r = mulberry(seed), ri = (a, b) => a + Math.floor
 const place = (q, e) => { for (let i = 0; i < 60; i++) { const x = (q.x + 1 + Math.random() * (q.w - 2)) * TS, y = (q.y + 1 + Math.random() * (q.h - 2)) * TS; if (libre(x, y, e.hw || 5) && !objs.some(o => Math.hypot(o.x - x, o.y - y) < 18)) { e.x = x; e.y = y; return e; } } e.x = q.cx * TS + 8; e.y = q.cy * TS + 8; return e; };
 const statsAllie = a => { const d = DEF[a.id], p = puissance(a.id), m = d.vie * (.6 + p * .4) * (1 + save.lvl * .03); a.hp = a.max ? a.hp / a.max * m : m; a.max = m; a.deg = d.deg * p; };
 const faitAllie = (id, x, y) => { const a = { id, x, y, dir: 'd', pas: 0, cd: rnd(0, 1), hw: 4, ko: 0, inv: 0 }; statsAllie(a); if (!libre(x, y, 4)) { a.x = H.x; a.y = H.y; } return a; };
-const faitEnnemi = (type, niv, extra = {}) => { const e = ENNEMIS[type], k = 1 + (niv - 1) * .32; return { type, niv, hp: e.vie * k, max: e.vie * k, deg: e.deg * (1 + (niv - 1) * .17), vit: e.vit * rnd(.9, 1.1), hw: 5, cd: rnd(.2, 1), wind: 0, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: rnd(0, 6), ...extra }; };
+const faitEnnemi = (type, niv, extra = {}) => { const e = ENNEMIS[type], k = 1 + (niv - 1) * .32; return { type, niv, hp: e.vie * k, max: e.vie * k, deg: e.deg * (1 + (niv - 1) * .17), vit: e.vit * rnd(.9, 1.1), hw: 5, cd: rnd(.2, 1), wind: 0, coup: 0, bond: 0, cdFeu: 1.5, face: Math.random() < .5 ? 1 : -1, ang: 0, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: rnd(0, 6), ...extra }; };
+const tireEnnemi = d => { const l = Object.entries(ENNEMIS).filter(([, e]) => e.poids && d >= e.des); let k = Math.random() * l.reduce((t, [, e]) => t + e.poids, 0); for (const [id, e] of l) { k -= e.poids; if (k <= 0) return id; } return l[0][0]; };
 const vaDonjon = seed => {
   scene = 'donjon'; const G = genere(seed ?? (Math.random() * 2 ** 31 | 0)); map = G.m; mw = G.w; mh = G.h; save.reves++;
   allies = []; foes = []; shots = []; items = []; fx = []; objs = []; const c = calc();
-  Object.assign(H, { x: G.cells[0].cx * TS + 8, y: G.cells[0].cy * TS + 8, max: c.vie, hp: c.vie, en: 60, cd: 0, dash: 0, dcd: 0, inv: 1, dir: 'd' });
-  run = { G, ames: [], lueurs: 0, tues: 0, t0: time, vu: new Uint8Array(mw * mh), boss: null, fini: false };
+  Object.assign(H, { faux: 0, combo: 0, x: G.cells[0].cx * TS + 8, y: G.cells[0].cy * TS + 8, max: c.vie, hp: c.vie, en: 60, cd: 0, dash: 0, dcd: 0, inv: 1, dir: 'd' });
+  run = { G, vus: new Set(), ames: [], lueurs: 0, tues: 0, t0: time, vu: new Uint8Array(mw * mh), boss: null, fini: false };
   const base = 1 + save.victoires * 3; const autres = G.cells.filter(q => q.t === 'salle');
   const melange = autres.map(q => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
   if (!Object.keys(save.defunts).length) objs.push({ k: 'stele', x: H.x + 28, y: H.y, id: 'lysandre', q: G.cells[0] });
   melange.slice(0, 3).forEach(q => objs.push(place(q, { k: 'stele', q, hw: 7 }))); melange.slice(3, 5).forEach(q => objs.push(place(q, { k: 'coffre', q, hw: 7 })));
-  for (const q of autres) { const n = Math.min(7, 3 + (q.d > 1) + (Math.random() * 2 | 0) + Math.min(2, save.victoires)); for (let i = 0; i < n; i++) { const k = Math.random(); foes.push(place(q, faitEnnemi(q.d < 2 || k < .5 ? 'ombre' : k < .75 ? 'amphore' : 'gorgone', base + (q.d >> 1), { q }))); } }
-  const bk = 1 + save.victoires * 1.1; const b = { type: 'boss', boss: true, niv: base + 2, hp: BOSS.vie * bk, max: BOSS.vie * bk, deg: BOSS.deg * (1 + save.victoires * .4), vit: BOSS.vit, hw: 10, cd: 1.6, wind: 0, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: 0, q: G.boss, x: G.boss.cx * TS + 8, y: G.boss.cy * TS, etat: 'marche' };
+  for (const q of autres) { const n = Math.min(7, 3 + (q.d > 1) + (Math.random() * 2 | 0) + Math.min(2, save.victoires)); for (let i = 0; i < n; i++) { const k = Math.random(); foes.push(place(q, faitEnnemi(tireEnnemi(q.d), base + (q.d >> 1), { q }))); } }
+  { // Cerbère garde une salle éloignée, à la place de trois ennemis ordinaires
+    const q = autres.reduce((a, b) => b.d > a.d ? b : a); let n = 3; foes = foes.filter(f => f.q !== q || n-- <= 0); foes.push(place(q, faitEnnemi('cerbere', base + (q.d >> 1), { q }))); }
+  const bk = 1 + save.victoires * 1.1; const b = { type: 'boss', boss: true, niv: base + 2, hp: BOSS.vie * bk, max: BOSS.vie * bk, deg: BOSS.deg * (1 + save.victoires * .4), vit: BOSS.vit, hw: 10, cd: 1.6, wind: 0, coup: 0, face: 1, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: 0, q: G.boss, x: G.boss.cx * TS + 8, y: G.boss.cy * TS, etat: 'marche' };
   foes.push(b); run.boss = b;
   save.equipe.forEach((id, i) => { const a = i / save.equipe.length * 6.28; allies.push(faitAllie(id, H.x + Math.cos(a) * 18, H.y + Math.sin(a) * 14)); });
   dessineDonjon(); flot(); camera(true); objectif(); $('aLab').textContent = 'Frapper'; lacher(); sauver();
   toast('Grèce antique', '#ffd84a'); if (Object.keys(save.defunts).length) toast('Trouve le Minotaure', '#fff'); };
 const dessineDonjon = () => { const B = run.G.boss; layer = PIX.mk(mw * TS, mh * TS, c => { for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const v = map[y][x], X = x * TS, Y = y * TS, n = (x * 7 + y * 13 + x * y) % 23;
   if (v === 0) PIX.dtile[at(x, y + 1) ? 'face' : 'top'](c, X, Y); else if (v === 3) PIX.dtile.gate(c, X, Y); else PIX.dtile[x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.h ? 'arena' : 'floor'](c, X, Y, n, x, y); } }); };
-const ouvre = o => { if (foes.some(f => f.q === o.q && !f.mort)) { toast('Les ombres la gardent encore'); return; } o.fait = true;
+const ouvre = o => { if (foes.some(f => f.q === o.q && !f.mort)) { toast('Des ennemis la gardent encore'); return; } o.fait = true;
   if (o.k === 'stele') { const id = o.id || tirage(); for (let i = 0; i < 14; i++) fx.push({ k: 'p', x: o.x, y: o.y - 8, vx: rnd(-40, 40), vy: rnd(-60, 0), t: .7, c: '#8ff3ee' }); gagneDefunt(id, o.x, o.y + 12); objectif(); if (o.id) toast('Il se bat à tes côtés. À toi de frapper avec A', '#fff', 4500); }
   else { SON.prend(); const l = 12 + (Math.random() * 10 | 0); lueurs(l); if (Math.random() < .75) gagneObjet(); else gagneDefunt(tirage(), o.x, o.y + 12); } };
 const lueurs = n => { save.lueurs += n; if (run) run.lueurs += n; };
@@ -231,22 +236,28 @@ const pasDe = e => { const v = field[(e.x / TS | 0) + (e.y / TS | 0) * mw]; retu
 const fxTexte = (x, y, s, c) => fx.push({ k: 't', x: x - s.length * 2, y, vy: -16, t: .8, s: String(s), c });
 const blesse = (f, n, src, crit) => { if (f.mort || f.hp <= 0) return; if (f.boss && f.dort) return; const chant = allies.some(a => a.id === 'melitta' && !a.ko) && src !== H ? 1.2 : 1; n = n * chant * rnd(.88, 1.12); f.hp -= n; if (f.flash < -.22) f.flash = .07; f.dort = false; fxTexte(f.x + rnd(-4, 4), f.y - (f.boss ? 34 : 18), Math.max(1, Math.round(n)), src === H ? '#fff' : '#8ff3ee');
   if (!f.boss) { const l = dist(f, src) || 1, k = src === H ? 90 : 35; f.kx = (f.x - src.x) / l * k; f.ky = (f.y - src.y) / l * k; } if (src === H) { SON.touche(); H.en = Math.min(100, H.en + 2); } if (f.hp <= 0) meurt(f); };
-const meurt = f => { f.mort = true; run.tues++; H.en = Math.min(100, H.en + 5); for (let i = 0; i < (f.boss ? 50 : 9); i++) fx.push({ k: 'p', x: f.x, y: f.y - 8, vx: rnd(-60, 60), vy: rnd(-80, 10), t: rnd(.4, f.boss ? 1.4 : .7), c: pick(f.type === 'amphore' ? ['#d9702e', '#2b1408'] : ['#7b2d8e', '#17133a', '#fff']) });
+const meurt = f => { f.mort = true; run.tues++; H.en = Math.min(100, H.en + 5); for (let i = 0; i < (f.boss ? 50 : 9); i++) fx.push({ k: 'p', x: f.x, y: f.y - 8, vx: rnd(-60, 60), vy: rnd(-80, 10), t: rnd(.4, f.boss ? 1.4 : .7), c: pick(f.boss ? ['#7b2d8e', '#17133a', '#fff'] : ENNEMIS[f.type].eclats) });
   gagneXp((f.boss ? BOSS.xp : ENNEMIS[f.type].xp) * (1 + (f.niv - 1) * .15));
   if (f.boss) return victoire(f);
-  const k = Math.random(); if (k < .5) items.push({ k: 'lueur', x: f.x, y: f.y, n: 2 + f.niv }); else if (k < .66) items.push({ k: 'coeur', x: f.x, y: f.y }); if (Math.random() < .07) items.push({ k: 'ame', x: f.x + 6, y: f.y, id: tirage() }); };
+  const k = Math.random(); if (k < .5) items.push({ k: 'lueur', x: f.x, y: f.y, n: 2 + f.niv }); else if (k < .66) items.push({ k: 'coeur', x: f.x, y: f.y }); if (f.type === 'cerbere') { items.push({ k: 'coeur', x: f.x - 6, y: f.y }); secousse = .3; } if (Math.random() < .07) items.push({ k: 'ame', x: f.x + 6, y: f.y, id: tirage() }); };
 const frappeCible = (c, n) => { if (c === H) { if (H.inv > 0 || H.dash > 0) return; H.hp -= n; H.inv = .55; secousse = .15; SON.aie(); fxTexte(H.x, H.y - 20, Math.round(n), '#ff9db8'); if (H.hp <= 0) tombe(); } else { if (c.ko || c.inv > 0) return; c.hp -= n; c.inv = .3; if (c.hp <= 0) { c.hp = 0; c.ko = 18; fx.push({ k: 'o', x: c.x, y: c.y - 6, r: 14, t: .3, c: '#8ff3ee' }); } } };
 const tombe = () => { if (run.fini) return; run.fini = true; H.hp = 0; fige = 1.1; setTimeout(() => bilan(false), 1000); };
 const victoire = b => { run.fini = true; run.gagne = true; for (const f of foes) if (!f.mort) { f.mort = true; } shots = []; for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) if (map[y][x] === 3) map[y][x] = 1; dessineDonjon(); secousse = .6; SON.fin(); save.victoires++; lueurs(60); gagneDefunt(tirage(true), b.x, b.y); if (Math.random() < .6) gagneObjet(); sauver(); setTimeout(() => bilan(true), 3600); };
 const allieKo = () => allies.filter(a => a.ko);
-const majHeros = (dt, C) => { let [x, y] = axe(); const v = Math.hypot(x, y); H.cd -= dt; H.dcd -= dt; H.inv -= dt; H.swing -= dt; H.en = Math.min(100, H.en + C.regen * dt);
+// La faux spectrale apparaît, balaie l'arc touché (aller, retour, puis grand coup), et se dissipe.
+const sortFaux = C => { H.combo = time - H.tCombo < .75 + C.cad ? (H.combo + 1) % 3 : 0; H.tCombo = time; H.faux = H.fauxD = Math.min(.3, C.cad * .9); SON.faux(H.combo); };
+const angleFaux = () => { const q = 1 - H.faux / H.fauxD, p = Math.min(1, q / .6), e = 1 - (1 - p) ** 2, sens = H.combo === 1 ? -1 : 1, amp = H.combo === 2 ? 1.95 : 1.5, a = Math.atan2(H.ay, H.ax); return { q, sens, debut: a - sens * amp, z: a + sens * amp * (2 * e - 1) }; };
+const majFaux = dt => { if (H.faux <= 0) return; H.faux -= dt; if (H.faux > 0) return; H.faux = .0001; const { z } = angleFaux(), r = calc().portee; H.faux = 0; for (let i = 0; i < 7; i++) fx.push({ k: 'p', x: H.x + Math.cos(z) * r * i / 6, y: H.y - 6 + Math.sin(z) * r * i / 6, vx: rnd(-12, 12), vy: rnd(-45, -20), t: rnd(.2, .45), c: pick(['#b9a7ff', '#dfe6ff', '#5b3fc4']) }); };
+const entaille = f => { const y = f.y - (f.boss ? 16 : 9); fx.push({ k: 'c', x: f.x, y, a: Math.atan2(H.ay, H.ax) + (H.combo === 1 ? -.8 : .8), l: H.combo === 2 ? 17 : 12, t: .2, d: .2 }); for (let i = 0; i < 5; i++) fx.push({ k: 'p', x: f.x, y, vx: H.ax * 60 + rnd(-45, 45), vy: H.ay * 60 + rnd(-60, 20), t: rnd(.15, .35), c: pick(['#fff', '#b9a7ff']) }); };
+const majHeros = (dt, C) => { let [x, y] = axe(); const v = Math.hypot(x, y); H.cd -= dt; H.dcd -= dt; H.inv -= dt; H.swing -= dt; majFaux(dt); H.en = Math.min(100, H.en + C.regen * dt);
   if (v > .1 && H.dash <= 0) { H.ax = x / v; H.ay = y / v; if (H.swing <= 0) regarde(H, x, y); H.pas += dt * 8; } else if (H.dash <= 0) H.pas = 0;
   if (scene === 'donjon') { if (inp.b && H.dcd <= 0) { H.dash = .2; H.dcd = .8; SON.esq(); }
     if (inp.c) { if (H.en >= 40) reveil(C); else toast('Pas assez d\'énergie', '#8ff3ee', 1200); } }
   inp.b = inp.c = false;
   if (H.dash > 0) { H.dash -= dt; bouge(H, H.ax * 210 * dt, H.ay * 210 * dt); if (Math.random() < .6) fx.push({ k: 'p', x: H.x, y: H.y - 4, vx: 0, vy: -6, t: .3, c: '#b9a7ff' }); } else { const s = C.vit * (H.swing > 0 ? .55 : 1) * dt; bouge(H, x * s, y * s); }
-  if (scene === 'donjon' && (inp.a || keys.has('a') || inp.tap) && H.cd <= 0 && H.dash <= 0 && !cibleA) { H.cd = C.cad; H.swing = .18; SON.coup(); let t = null, bd = C.portee + 14; for (const f of foes) if (!f.mort) { const d = dist(f, H) - (f.boss ? 8 : 0); if (d < bd) { bd = d; t = f; } }
-    if (t) { const l = dist(t, H) || 1; H.ax = (t.x - H.x) / l; H.ay = (t.y - H.y) / l; } regarde(H, H.ax, H.ay); for (const f of foes) if (!f.mort) { const dx = f.x - H.x, dy = f.y - H.y, l = Math.hypot(dx, dy) || 1; if (l - (f.boss ? 10 : 0) < C.portee && (l < 10 || (dx * H.ax + dy * H.ay) / l > .25)) blesse(f, C.deg, H); } } };
+  if (scene === 'donjon' && (inp.a || keys.has('a') || inp.tap) && H.cd <= 0 && H.dash <= 0 && !cibleA) { H.cd = C.cad; H.swing = .18; let t = null, bd = C.portee + 14; for (const f of foes) if (!f.mort) { const d = dist(f, H) - (f.boss ? 8 : 0); if (d < bd) { bd = d; t = f; } }
+    if (t) { const l = dist(t, H) || 1; H.ax = (t.x - H.x) / l; H.ay = (t.y - H.y) / l; } regarde(H, H.ax, H.ay); sortFaux(C); let touche = 0; for (const f of foes) if (!f.mort) { const dx = f.x - H.x, dy = f.y - H.y, l = Math.hypot(dx, dy) || 1; if (l - (f.boss ? 10 : 0) < C.portee && (l < 10 || (dx * H.ax + dy * H.ay) / l > .25)) { touche++; entaille(f); blesse(f, C.deg, H); } }
+    if (touche) gel = H.combo === 2 ? .06 : .035; } };
 const reveil = C => { H.en -= 40; SON.reveil(); fx.push({ k: 'o', x: H.x, y: H.y - 4, r: 52, t: .45, c: '#8ff3ee' }); H.hp = Math.min(H.max, H.hp + H.max * .1); for (const a of allies) { if (a.ko) { a.ko = 0; a.hp = a.max * .6; a.x = H.x + rnd(-14, 14); a.y = H.y + rnd(-10, 10); if (!libre(a.x, a.y, 4)) { a.x = H.x; a.y = H.y; } a.inv = 1; } else a.hp = Math.min(a.max, a.hp + a.max * .3); } for (const f of foes) if (!f.mort && dist(f, H) < 56) blesse(f, C.reveil, H); };
 const majAllies = (dt) => { allies.forEach((a, i) => { a.inv -= dt; a.anim = (a.anim || 0) - dt; if (a.ko) { a.ko -= dt; if (a.ko <= 0) { a.ko = 0; a.hp = a.max * .5; a.x = H.x; a.y = H.y; } return; }
   const d = DEF[a.id], role = d.role; a.cd -= dt; const hd = dist(a, H); if (hd > 130) { a.x = H.x; a.y = H.y; return; }
@@ -264,22 +275,42 @@ const majAllies = (dt) => { allies.forEach((a, i) => { a.inv -= dt; a.anim = (a.
 const ecarte = (a, b, r) => { const d = dist(a, b); if (d < r) { const x = d ? (a.x - b.x) / d : rnd(-1, 1), y = d ? (a.y - b.y) / d : rnd(-1, 1), k = (r - d) * .25; bouge(a, x * k, y * k); bouge(b, -x * k, -y * k); } };
 const tir = (a, t, v, deg, c, mal, lent) => { const l = dist(a, t) || 1; shots.push({ x: a.x, y: a.y - 6, vx: (t.x - a.x) / l * v, vy: (t.y - a.y) / l * v, deg, c, mal, lent, t: 1.6, src: a }); };
 const cibleDe = f => { let t = H, m = dist(f, H) * (H.hp > 0 ? 1 : 9); for (const a of allies) if (!a.ko) { const d = dist(f, a) * (DEF[a.id].role === 'tank' ? .45 : 1); if (d < m && dist(f, a) < 100 && vue(f, a)) { m = d; t = a; } } return t; };
-const majEnnemis = dt => { for (const f of foes) { if (f.mort) continue; f.flash -= dt; f.cd -= dt; f.lent -= dt; if (f.boss) { majBoss(f, dt); continue; } const E = ENNEMIS[f.type];
-  if (f.dort) { if (dist(f, H) < 84 && pasDe(f) < 8) { f.dort = false; for (const o of foes) if (o.q === f.q && !o.boss) o.dort = false; } continue; }
+// Chaque attaque a trois temps : préparation (wind), coup (coup, et bond si l'ennemi se jette en avant), repos (cd).
+const COUP = .28;
+const vise = (f, c) => { f.cible = c; f.ang = Math.atan2(c.y - f.y, c.x - f.x); if (Math.abs(c.x - f.x) > 2) f.face = c.x < f.x ? -1 : 1; };
+const prepare = (f, c, duree, att) => { f.wind = f.wind0 = duree; f.att = att; vise(f, c); if (att === 'massue') { f.ix = f.x + Math.cos(f.ang) * 15; f.iy = f.y + Math.sin(f.ang) * 15; } };
+const eclats = (x, y, n, cs, v = 45) => { for (let i = 0; i < n; i++) fx.push({ k: 'p', x, y, vx: rnd(-v, v), vy: rnd(-v * 1.3, 0), t: rnd(.2, .5), c: pick(cs) }); };
+const lance = (f, a, v, k, c) => { const n = shots.length; tir(f, { x: f.x + Math.cos(a) * 50, y: f.y + Math.sin(a) * 50 }, v, f.deg, c, true); shots[n].k = k; };
+const marque = (f, c) => { const x = c.x, y = c.y - 8; if (f.att === 'cornes') { fx.push({ k: 'e', x, y, t: .22, d: .22, c: '#ffd84a' }); SON.touche(); } if (f.att === 'serres') { fx.push({ k: 'g', x, y, s: f.face, t: .25, d: .25, c: '#ffe88a' }); SON.griffe(); } if (f.att === 'morsure') { fx.push({ k: 'm', x, y, t: .28, d: .28 }); SON.griffe(); } };
+const attaque = f => { const E = ENNEMIS[f.type], c = f.cible, a = f.ang, bx = f.x + Math.cos(a) * 9, by = f.y - 7 + Math.sin(a) * 9; f.coup = COUP; f.cd = E.cad;
+  if (f.att === 'fleche') { lance(f, a, 105, 'fleche', '#ffe88a'); SON.corde(); }
+  else if (f.att === 'regard') { lance(f, a, 80, 'regard', '#c6ff6b'); fx.push({ k: 'o', x: f.x, y: f.y - 14, r: 12, t: .22, c: '#c6ff6b' }); }
+  else if (f.att === 'feu') { for (const q of [-.3, 0, .3]) lance(f, a + q, 88, 'feu', '#ff8a3c'); eclats(bx, by, 6, ['#ff8a3c', '#ffd84a']); f.cdFeu = 3.2; SON.touche(); }
+  else if (f.att === 'massue') { fx.push({ k: 'x', x: f.ix, y: f.iy, t: .7, d: .7 }, { k: 'o', x: f.ix, y: f.iy, r: 21, t: .25, c: '#fff' }); eclats(f.ix, f.iy, 12, ['#bfa570', '#8a5a3c', '#fff'], 60); secousse = Math.max(secousse, .12); SON.sol(); for (const h of [H, ...allies]) if (Math.hypot(h.x - f.ix, h.y - f.iy) < 20) frappeCible(h, f.deg); }
+  else if (E.bond) { f.bond = .24; f.touche = false; const v = Math.min(E.portee + 14, dist(f, c) + 8) / .24; f.vx = Math.cos(a) * v; f.vy = Math.sin(a) * v; }
+  else { if (f.att === 'epee') fx.push({ k: 'a', x: f.x, y: f.y - 6, a, s: f.face, r: 17, t: .2, d: .2 }); if (f.att === 'maux') { for (let i = 0; i < 12; i++) { const z = a + rnd(-.5, .5), v = rnd(40, 95); fx.push({ k: 'p', x: bx, y: by - 6, vx: Math.cos(z) * v, vy: Math.sin(z) * v - 15, t: rnd(.2, .4), c: pick(['#7b2d8e', '#d58af2', '#fff']) }); } fx.push({ k: 'o', x: c.x, y: c.y - 7, r: 11, t: .22, c: '#d58af2' }); } if (dist(f, c) < E.portee + 6) frappeCible(c, f.deg); } };
+const reveille = f => { f.dort = false; if (f.boss || run.vus.has(f.type)) return; run.vus.add(f.type); fx.push({ k: 'n', f, t: 2.2, s: ENNEMIS[f.type].nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase() }); };
+const majEnnemis = dt => { for (const f of foes) { if (f.mort) continue; f.flash -= dt; f.cd -= dt; f.lent -= dt; f.coup -= dt; f.cdFeu -= dt; if (f.boss) { majBoss(f, dt); continue; } const E = ENNEMIS[f.type];
+  if (f.dort) { if (dist(f, H) < 84 && pasDe(f) < 8) { reveille(f); for (const o of foes) if (o.q === f.q && !o.boss && o.dort) reveille(o); } continue; }
   if (Math.abs(f.kx) + Math.abs(f.ky) > 3) { bouge(f, f.kx * dt, f.ky * dt); f.kx *= 1 - 7 * dt; f.ky *= 1 - 7 * dt; }
+  if (f.bond > 0) { f.bond -= dt; bouge(f, f.vx * dt, f.vy * dt); if (Math.random() < .5) fx.push({ k: 'p', x: f.x, y: f.y, vx: rnd(-10, 10), vy: -12, t: .25, c: '#fff6dd' });
+    if (!f.touche) for (const c of [H, ...allies]) if (!c.ko && dist(c, f) < 13 && !(c === H && H.dash > 0)) { f.touche = true; marque(f, c); frappeCible(c, f.deg); f.bond = Math.min(f.bond, .04); break; }
+    continue; }
+  if (f.wind > 0) { f.wind -= dt; if (f.wind > .12) { if (f.att !== 'massue') vise(f, f.cible); } if (f.wind <= 0) attaque(f); continue; }
+  if (f.coup > 0) continue; // il finit son geste
   const t = cibleDe(f), d = dist(f, t), v = f.vit * (f.lent > 0 ? .45 : 1);
-  if (f.wind > 0) { f.wind -= dt; if (f.wind <= 0) { f.cd = E.cad; if (E.tir) tir(f, f.cible, 80, f.deg, '#c6ff6b', true); else if (dist(f, f.cible) < E.portee + 6) frappeCible(f.cible, f.deg); } continue; }
-  const vis = vue(f, t); if (d < E.portee && vis) { if (f.cd <= 0) { f.wind = E.tir ? .5 : .32; f.cible = t; } } else { const [x, y] = vis ? [(t.x - f.x) / d, (t.y - f.y) / d] : versHeros(f); f.pas += dt * 6; bouge(f, x * v * dt, y * v * dt); } }
+  const vis = vue(f, t); if (E.feu && f.cdFeu <= 0 && vis && d > 30 && d < 92) { prepare(f, t, .6, 'feu'); continue; }
+  if (d < E.portee && vis) { if (f.cd <= 0) prepare(f, t, E.prep, E.att); else if (d > 1) f.face = t.x < f.x ? -1 : 1; } else { const [x, y] = vis ? [(t.x - f.x) / d, (t.y - f.y) / d] : versHeros(f); f.pas += dt * 6; if (Math.abs(x) > .2) f.face = x < 0 ? -1 : 1; bouge(f, x * v * dt, y * v * dt); } }
   const v = foes.filter(f => !f.mort && !f.dort && !f.boss); for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) ecarte(v[i], v[j], 12); };
 const dansArene = (e, m = 0) => { const q = run.G.boss, x = e.x / TS, y = e.y / TS; return x > q.x + m && x < q.x + q.w - m && y > q.y + m && y < q.y + q.h - m; };
 const majBoss = (f, dt) => { const q = run.G.boss;
   if (f.dort) { if (dansArene(H, .7)) { f.dort = false; for (let y = q.y - 1; y <= q.y + q.h; y++) for (let x = q.x - 1; x <= q.x + q.w; x++) if ((x < q.x || y < q.y || x === q.x + q.w || y === q.y + q.h) && at(x, y) === 1) map[y][x] = 3; dessineDonjon(); flot(); for (const a of allies) if (!dansArene(a)) { a.x = H.x; a.y = H.y; } for (const o of foes) if (!o.boss && dansArene(o)) o.mort = true; secousse = .4; SON.aie(); toast('Le Minotaure', '#e5484d'); } return; }
-  const rage = f.hp < f.max * .5; if (rage && !f.rage) { f.rage = true; toast('Il s\'énerve !', '#e5484d'); secousse = .3; for (let i = 0; i < 3; i++) { const o = faitEnnemi('ombre', f.niv, { q, dort: false }); place(q, o); foes.push(o); fx.push({ k: 'o', x: o.x, y: o.y, r: 14, t: .3, c: '#7b2d8e' }); } }
+  const rage = f.hp < f.max * .5; if (rage && !f.rage) { f.rage = true; toast('Il s\'énerve !', '#e5484d'); secousse = .3; for (let i = 0; i < 3; i++) { const o = faitEnnemi('spartoi', f.niv, { q, dort: false }); place(q, o); foes.push(o); fx.push({ k: 'o', x: o.x, y: o.y, r: 14, t: .3, c: '#7b2d8e' }); } }
   const t = cibleDe(f), d = dist(f, t) || 1, v = f.vit * (rage ? 1.3 : 1) * (f.lent > 0 ? .75 : 1);
-  if (f.etat === 'marche') { f.pas += dt * 5; if (d > 20) bouge(f, (t.x - f.x) / d * v * dt, (t.y - f.y) / d * v * dt); if (f.cd <= 0) { if (d > 42 || Math.random() < .35) { f.etat = 'vise'; f.wind = rage ? .55 : .75; const u = Math.random() < .5 ? H : t, l = dist(f, u) || 1; f.vx = (u.x - f.x) / l; f.vy = (u.y - f.y) / l; } else { f.etat = 'leve'; f.wind = rage ? .6 : .8; } } }
-  else if (f.etat === 'vise') { f.wind -= dt; if (f.wind <= 0) { f.etat = 'charge'; f.wind = .75; f.touche = new Set(); } }
-  else if (f.etat === 'charge') { f.wind -= dt; f.pas += dt * 14; const ox = f.x, oy = f.y; bouge(f, f.vx * 165 * dt, f.vy * 165 * dt); for (const c of [H, ...allies]) if (!f.touche.has(c) && dist(c, f) < 18) { f.touche.add(c); frappeCible(c, f.deg); } if (f.wind <= 0 || Math.hypot(f.x - ox, f.y - oy) < 165 * dt * .3) { f.etat = 'souffle'; f.wind = 1; secousse = .2; } }
-  else if (f.etat === 'leve') { f.wind -= dt; if (f.wind <= 0) { secousse = .25; SON.aie(); fx.push({ k: 'o', x: f.x, y: f.y, r: 40, t: .3, c: '#e5484d' }); for (const c of [H, ...allies]) if (dist(c, f) < 40) frappeCible(c, f.deg * 1.2); f.etat = 'souffle'; f.wind = .8; } }
+  if (f.etat === 'marche') { f.pas += dt * 5; if (Math.abs(t.x - f.x) > 6) f.face = t.x < f.x ? -1 : 1; if (d > 20) bouge(f, (t.x - f.x) / d * v * dt, (t.y - f.y) / d * v * dt); if (f.cd <= 0) { if (d > 42 || Math.random() < .35) { f.etat = 'vise'; f.wind = f.wind0 = rage ? .55 : .75; const u = Math.random() < .5 ? H : t, l = dist(f, u) || 1; f.vx = (u.x - f.x) / l; f.vy = (u.y - f.y) / l; f.face = f.vx < 0 ? -1 : 1; } else { f.etat = 'leve'; f.wind = f.wind0 = rage ? .6 : .8; } } }
+  else if (f.etat === 'vise') { f.wind -= dt; f.pas += dt * 9; if (Math.random() < .35) fx.push({ k: 'p', x: f.x - f.vx * 8, y: f.y, vx: -f.vx * 50 + rnd(-15, 15), vy: rnd(-40, -10), t: .35, c: pick(['#c9785a', '#fff6dd']) }); if (Math.random() < .15) fx.push({ k: 'p', x: f.x + pick([-4, 4]), y: f.y - 14, vx: rnd(-30, 30), vy: -12, t: .3, c: '#fff' }); if (f.wind <= 0) { f.etat = 'charge'; f.wind = .75; f.touche = new Set(); } }
+  else if (f.etat === 'charge') { f.wind -= dt; f.pas += dt * 14; const ox = f.x, oy = f.y; f.trace = (f.trace || 0) - dt; if (f.trace <= 0) { f.trace = .06; fx.unshift({ k: 'b', x: f.x, y: f.y, t: .22, d: .22, fr: Math.floor(f.pas) % 2, rage }); } eclats(f.x, f.y, 1, ['#c9785a', '#fff6dd']); bouge(f, f.vx * 165 * dt, f.vy * 165 * dt); for (const c of [H, ...allies]) if (!f.touche.has(c) && dist(c, f) < 18) { f.touche.add(c); fx.push({ k: 'e', x: c.x, y: c.y - 8, t: .22, d: .22, c: '#ffd84a' }); frappeCible(c, f.deg); } if (f.wind <= 0 || Math.hypot(f.x - ox, f.y - oy) < 165 * dt * .3) { f.etat = 'souffle'; f.wind = 1; f.sonne = true; secousse = .2; eclats(f.x + f.vx * 12, f.y + f.vy * 12, 12, ['#cbbde0', '#fff6dd'], 70); SON.sol(); } }
+  else if (f.etat === 'leve') { f.wind -= dt; if (f.wind <= 0) { secousse = .25; SON.aie(); SON.sol(); f.coup = COUP; f.sonne = false; eclats(f.x + f.face * 24, f.y, 18, ['#c9785a', '#e9dcc4', '#e5484d'], 80); fx.push({ k: 'x', x: f.x + f.face * 24, y: f.y + 2, t: .9, d: .9 }); fx.push({ k: 'o', x: f.x, y: f.y, r: 40, t: .3, c: '#e5484d' }); for (const c of [H, ...allies]) if (dist(c, f) < 40) frappeCible(c, f.deg * 1.2); f.etat = 'souffle'; f.wind = .8; } }
   else { f.wind -= dt; if (f.wind <= 0) { f.etat = 'marche'; f.cd = rage ? .9 : 1.5; } } };
 const majReste = dt => { for (const s of shots) { s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt; if (solide(s.x / TS | 0, (s.y + 4) / TS | 0)) s.t = 0; if (s.t <= 0) continue; if (s.mal) { for (const c of [H, ...allies]) if (!c.ko && Math.hypot(c.x - s.x, c.y - 6 - s.y) < 8) { if (c === H && H.dash > 0) continue; frappeCible(c, s.deg); s.t = 0; break; } } else for (const f of foes) if (!f.mort && !(f.boss && f.dort) && Math.hypot(f.x - s.x, f.y - (f.boss ? 14 : 7) - s.y) < (f.boss ? 17 : 9)) { if (s.lent) f.lent = 1.6; blesse(f, s.deg, s.src); s.t = 0; break; } }
   shots = shots.filter(s => s.t > 0);
@@ -296,6 +327,7 @@ const porte = () => { const c = at(H.x / TS | 0, (H.y - 3) / TS | 0); if (c !== 
   if (scene === 'maison') { const m = MAISONS[0]; vaVillage(m.x * TS + 24, (m.y + 3) * TS + 8); H.dir = 'd'; sauver(); return; }
   const m = MAISONS.find(q => q.x === (H.x / TS | 0) - 1); if (!m) return; H.y = (m.y + 3) * TS + 8; H.dir = 'd'; lacher(); if (m.id === 'chezmoi') vaMaison(); else ({ defunts: pDefunts, salle: pSalle, garage: pGarage })[m.id](); };
 const maj = dt => { time += dt; secousse -= dt; if (scene === 'title') { cam.x = (Math.sin(time * .12) * .5 + .5) * (mw * TS - W); cam.y = 24; majHabitants(dt); return; }
+  if (gel > 0) { gel -= dt; return; } // arrêt très bref quand la faux touche : le coup a du poids
   if (fige > 0) { fige -= dt; majFx(dt); return; }
   cibleA = proche(); if (talk) { if (inp.tap) suite(); inp.tap = inp.b = inp.c = false; majHabitants(dt); return; }
   const C = calc(); if (inp.tap && cibleA) { inp.tap = false; cibleA.f(); if (panelOpen() || talk) return; cibleA = null; H.cd = .3; }
@@ -306,7 +338,47 @@ const maj = dt => { time += dt; secousse -= dt; if (scene === 'title') { cam.x =
   majFx(dt); camera(); };
 
 const ombre = (x, y, w = 10) => { R(g, x - w / 2, y - 1, w, 3, '#17133a44'); };
-const perso = (d, e, dir, aura) => { const fr = e.pas ? (Math.floor(e.pas) % 2) + 1 : 0; const im = PIX.person(d, d === PIX.HERO ? 'hero' : d.id, dir, fr, aura); ombre(e.x, e.y); let ox = 0, oy = 0; if (e.anim > 0) { ox = dir === 'r' ? 2 : dir === 'l' ? -2 : 0; oy = dir === 'd' ? 2 : dir === 'u' ? -2 : 0; } g.drawImage(im, Math.round(e.x) - 10 + ox, Math.round(e.y) - 19 + oy); return im; };
+const perso = (d, e, dir, aura) => { const fr = e.pas ? (Math.floor(e.pas) % 2) + 1 : 0; const im = PIX.person(d, d.cle || d.id, dir, fr, aura); ombre(e.x, e.y); let ox = 0, oy = 0; if (e.anim > 0) { ox = dir === 'r' ? 2 : dir === 'l' ? -2 : 0; oy = dir === 'd' ? 2 : dir === 'u' ? -2 : 0; } g.drawImage(im, Math.round(e.x) - 10 + ox, Math.round(e.y) - 19 + oy); return im; };
+const dessineFaux = () => { const { q, sens, debut, z } = angleFaux(), bout = calc().portee + 2, x0 = H.x, y0 = H.y - 7, large = H.combo === 2 ? 13 : 9, reste = q > .6 ? (q - .6) / .4 : 0, total = Math.abs(z - debut), n = Math.max(1, total * bout / 1.6 | 0);
+  for (let i = 0; i <= n; i++) { const p = i / n; if (p < reste) continue; const a = debut + sens * total * p, e = large * p * (1 - reste * .6); // la traînée s'épaissit vers la lame
+    for (let r = 0; r < e; r += 1.5) R(g, x0 + Math.cos(a) * (bout - r), y0 + Math.sin(a) * (bout - r), 2, 2, r < 2 ? '#fff' : r < e * .55 ? '#b9a7ff' : '#5b3fc4'); }
+  if (q > .88) return; const d = bout - 27, im = PIX.faux(z, sens < 0), x = Math.round(x0 + Math.cos(z) * d) - 36, y = Math.round(y0 + Math.sin(z) * d) - 36;
+  g.drawImage(q < .1 || q > .76 ? PIX.white(im, 'faux' + Math.round(z / 6.2832 * 48) + sens, '#b9a7ff') : im, x, y); };
+const lisere = (im, cle, c, x, y) => { const b = PIX.white(im, cle, c); for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(b, x + i, y + j); };
+const dessineEnnemi = f => { const E = ENNEMIS[f.type], prep = f.wind > 0 ? 1 - f.wind / f.wind0 : 0, coup = f.coup > 0 || f.bond > 0;
+  const pose = coup ? 3 : prep ? 2 : E.vole ? Math.floor(time * 7 + f.ang) % 2 : Math.floor(f.pas) % 2, flip = f.face < 0, im = PIX.enemy(f.type, pose, flip), cle = f.type + pose + flip;
+  let k = prep ? -3 * prep : coup && !(f.bond > 0) && !E.tir ? 5 * Math.max(0, f.coup / COUP) : coup && E.tir ? -2 * Math.max(0, f.coup / COUP) : 0, h = 0;
+  if (E.vole) h = 6 + Math.sin(time * 5 + f.pas) * 1.5 + prep * 5 - (f.bond > 0 ? 6 : 0); else if (f.bond > 0) h = Math.sin(f.bond / .24 * 3.14) * 5; else if (!prep && !coup && !f.dort && pose) h = 1;
+  const x = Math.round(f.x + Math.cos(f.ang) * k + (prep > .5 ? (time * 30 | 0) % 2 : 0)) - 18, y = Math.round(f.y + Math.sin(f.ang) * k - h) - 32;
+  ombre(f.x, f.y, E.gros ? 18 : 10); if (prep && (time * 12 | 0) % 2) lisere(im, cle, '#ff3b3b', x, y);
+  g.globalAlpha = f.dort ? .85 : 1; g.drawImage(f.flash > 0 ? PIX.white(im, cle) : im, x, y); g.globalAlpha = 1;
+  if (prep && !E.gros) { R(g, f.x - 1, y + 32 - E.haut - 9, 3, 4, '#e5484d'); R(g, f.x - 1, y + 32 - E.haut - 4, 3, 2, '#e5484d'); }
+  if (f.hp < f.max) { R(g, f.x - 7, f.y - E.haut - 3, 14, 2, '#17133a'); R(g, f.x - 7, f.y - E.haut - 3, 14 * Math.max(0, f.hp) / f.max, 2, '#e5484d'); } };
+const dessineBoss = f => { const fr = Math.floor(f.pas) % 2, e = f.etat, prep = e === 'vise' || e === 'leve' ? 1 - f.wind / f.wind0 : 0, tete = e === 'vise' ? Math.round(prep * 7) : e === 'charge' ? 7 : e === 'souffle' ? 3 : 0;
+  const im = PIX.boss(fr, !!f.rage, tete), cle = 'b' + fr + !!f.rage + tete; let x = f.x - 20, y = f.y - 36; ombre(f.x, f.y, 30);
+  if (e === 'vise') { x -= f.vx * prep * 5 + (time * 30 | 0) % 2; y -= f.vy * prep * 5; } if (e === 'leve') y -= prep * 4; if (e === 'souffle' && f.coup > 0) y += 2;
+  // angle de la hache, côté droit : -1,57 = vers le haut, 0 = à plat, positif = au sol
+  let a = -1.35 + (e === 'marche' ? Math.sin(f.pas * 1.6) * .12 : 0); if (e === 'leve') a = -1.35 - prep * 1.1; if (e === 'vise' || e === 'charge') a = -2.7; if (e === 'souffle') a = f.sonne ? .9 : .75 - 3.2 * Math.max(0, (f.coup - COUP * .6) / (COUP * .4));
+  const s = f.face, z = s > 0 ? a : Math.PI - a, hx = f.x + s * 15, hy = y + 25, ax = PIX.hache(z, s < 0), devant = e === 'souffle';
+  const arme = () => g.drawImage(ax, Math.round(hx) - 36, Math.round(hy) - 36);
+  if (!devant) arme(); if (prep && (time * 12 | 0) % 2) lisere(im, cle, '#ff3b3b', x | 0, y | 0); g.drawImage(f.flash > 0 ? PIX.white(im, cle) : im, x | 0, y | 0); if (devant) arme();
+  if (devant && f.coup > COUP * .3) for (let i = 0; i < 26; i++) { const q = -2.3 + i * .12, c = s > 0 ? q : Math.PI - q; for (let r = 0; r < i / 4; r += 2) R(g, hx + Math.cos(c) * (33 - r), hy + Math.sin(c) * (33 - r), 2, 2, r < 2 ? '#fff' : '#ff8a5e'); }
+  if (e === 'souffle' && f.sonne) for (let i = 0; i < 3; i++) { const q = time * 5 + i * 2.1; R(g, f.x + Math.cos(q) * 13 - 1, y - 1 + Math.sin(q) * 4, 3, 3, '#ffd84a'); } };
+const dessineTir = s => { const l = Math.hypot(s.vx, s.vy), x = s.vx / l, y = s.vy / l;
+  if (s.k === 'fleche') { for (let i = -7; i < 5; i++) R(g, s.x + x * i - 1, s.y + y * i - 1, 3, 3, '#17133a'); for (let i = -7; i < 5; i++) R(g, s.x + x * i, s.y + y * i, 1, 1, i < -4 ? '#e5484d' : i > 2 ? '#fff' : '#ffe88a'); return; }
+  for (let i = 3; i > 0; i--) R(g, s.x - x * i * 4 - 1 + rnd(-1, 1), s.y - y * i * 4 - 1 + rnd(-1, 1), 4 - i, 4 - i, s.k === 'feu' ? (i > 1 ? '#e5484d' : '#ffd84a') : '#4fae3c');
+  R(g, s.x - 3, s.y - 3, 7, 7, '#17133a'); R(g, s.x - 2, s.y - 2, 5, 5, s.c); if (s.k === 'regard') { R(g, s.x - 1, s.y - 1, 3, 3, '#fff'); R(g, s.x, s.y, 1, 1, '#17133a'); } else R(g, s.x - 1, s.y - 1, 2, 2, '#ffe88a'); };
+// Effets de coup. p va de 1 (début) à 0 (fin).
+const FX = {
+  c: (f, p) => { const n = f.l * Math.min(1, (1 - p) * 3 + .4), ca = Math.cos(f.a), sa = Math.sin(f.a); for (const [k, c] of [[2, '#5b3fc4'], [0, '#fff']]) for (let i = -n; i <= n; i++) { const e = (1 - Math.abs(i) / n) * 3.4 * p + k * p; if (e > .4) R(g, f.x + ca * i - e / 2, f.y + sa * i - e / 2, Math.ceil(e), Math.ceil(e), c); } },
+  a: (f, p) => { const m = Math.min(1, (1 - p) * 2.2); for (let i = 0; i < 18 * m; i++) { const q = i / 18; if (q < 1 - p * 1.4) continue; const z = f.a + f.s * (-1.1 + q * 2.2); R(g, f.x + Math.cos(z) * f.r, f.y + Math.sin(z) * f.r, 3, 3, '#fff'); R(g, f.x + Math.cos(z) * (f.r - 3), f.y + Math.sin(z) * (f.r - 3), 3, 3, '#ff8a5e'); } },
+  g: (f, p) => { const n = Math.min(1, (1 - p) * 2.5) * 14; for (let j = -1; j < 2; j++) for (let i = 0; i < n; i++) { const e = p * 3 * Math.sin((i + 1) / 15 * 3.14); if (e < .5) continue; const x = f.x + f.s * (i - 7 + j * 5), y = f.y - 7 + i; R(g, x + 1, y + 1, Math.ceil(e), 2, '#a3234f'); R(g, x, y, Math.ceil(e), 1, f.c); } },
+  m: (f, p) => { const o = Math.max(0, p - .55) * 18 | 0; if (p < .2) return; for (const s of [-1, 1]) { R(g, f.x - 9, f.y + s * (o + 5) - 1, 19, 3, '#a3234f'); for (let i = -8; i <= 8; i += 4) { R(g, f.x + i - 1, f.y + s * (o + 2.5) - 1, 3, 3, '#fff'); R(g, f.x + i, f.y + s * o, 1, 2, '#fff'); } } },
+  e: (f, p) => { for (let i = 0; i < 8; i++) { const z = i * .785 + .3, r = (1 - p) * 13; for (let k = 0; k < 3; k++) R(g, f.x + Math.cos(z) * (r + k * 2), f.y + Math.sin(z) * (r + k * 2), i % 2 ? 2 : 1, i % 2 ? 2 : 1, i % 2 ? '#fff' : f.c); } },
+  x: (f, p) => { g.globalAlpha = Math.min(1, p * 2); for (let i = 0; i < 7; i++) { let z = i * .9 + .2; const n = 9 + i * 5 % 7; for (let k = 3; k < n; k++) { z += k % 3 ? 0 : .25 * (i % 2 ? 1 : -1); R(g, f.x + Math.cos(z) * k * 1.6, f.y + Math.sin(z) * k, 2, 1, '#4a2f2a'); } } g.globalAlpha = 1; },
+  b: (f, p) => { g.globalAlpha = p * .5; g.drawImage(PIX.white(PIX.boss(f.fr, f.rage, 7), 'b' + f.fr + f.rage + 7, '#e5484d'), f.x - 20 | 0, f.y - 36 | 0); g.globalAlpha = 1; },
+  n: f => { if (f.f.mort) { f.t = 0; return; } const w = f.s.length * 4, x = clamp(f.f.x - w / 2, cam.x + 2, cam.x + W - w - 2) | 0, y = f.f.y - ENNEMIS[f.f.type].haut - 15 | 0; R(g, x - 2, y - 2, w + 3, 9, '#17133a'); txt(g, f.s, x, y, '#ffd84a'); },
+};
 const dessine = () => { let cx = Math.round(cam.x), cy = Math.round(cam.y); if (secousse > 0) { cx += rnd(-2, 2) | 0; cy += rnd(-2, 2) | 0; }
   g.setTransform(1, 0, 0, 1, 0, 0); R(g, 0, 0, W, HH, scene === 'donjon' ? '#2b2350' : '#17133a'); g.translate(-cx, -cy); g.drawImage(layer, 0, 0);
   const L = []; const add = (y, f) => L.push([y, f]), visible = (x, y, m = 40) => x > cx - m && x < cx + W + m && y > cy - m && y < cy + HH + m + 20;
@@ -317,14 +389,14 @@ const dessine = () => { let cx = Math.round(cam.x), cy = Math.round(cam.y); if (
   if (scene === 'donjon') { for (let y = cy / TS | 0; y < (cy + HH) / TS + 1; y++) for (let x = cx / TS | 0; x < (cx + W) / TS; x++) if (at(x, y) === 2) add(y * TS + 13, () => PIX.pillar(g, x * TS, y * TS));
     for (const i of items) add(i.y, () => { const b = Math.sin(time * 5 + i.x) * 1.5; if (i.k === 'ame') PIX.soul(g, i.x - 4, i.y - 12 + b, RARETES[DEF[i.id].rarete].c); if (i.k === 'coeur') PIX.heart(g, i.x - 4, i.y - 8 + b, '#ff4f8b'); if (i.k === 'lueur') { R(g, i.x - 2, i.y - 6 + b, 4, 4, '#ffd84a'); R(g, i.x - 1, i.y - 7 + b, 2, 6, '#ffd84a'); R(g, i.x - 1, i.y - 5 + b, 1, 1, '#fff'); } });
     for (const a of allies) add(a.y, () => { if (a.ko) { PIX.soul(g, a.x - 4, a.y - 12 + Math.sin(time * 3 + a.x), '#6f8fb8'); return; } const im = perso(DEF[a.id], a, a.dir, '#8ff3ee'); if (a.inv > .1) { g.globalAlpha = .5; g.drawImage(PIX.white(im, a.id + a.dir + (a.pas ? (Math.floor(a.pas) % 2) + 1 : 0)), Math.round(a.x) - 10, Math.round(a.y) - 19); g.globalAlpha = 1; } if (a.hp < a.max * .98) { R(g, a.x - 6, a.y - 22, 12, 2, '#17133a'); R(g, a.x - 6, a.y - 22, 12 * a.hp / a.max, 2, '#8ff3ee'); } });
-    for (const f of foes) if (visible(f.x, f.y)) { if (f.boss) { if (f.etat === 'leve') { g.globalAlpha = .35; cercle(f.x, f.y, 40, '#e5484d', true); g.globalAlpha = 1; } if (f.etat === 'vise') { g.globalAlpha = .4; for (let i = 0; i < 12; i++) R(g, f.x + f.vx * i * 10 - 4, f.y + f.vy * i * 10 - 4, 8, 8, '#e5484d'); g.globalAlpha = 1; } }
-      add(f.y, () => { if (f.boss) { const fr = Math.floor(f.pas) % 2, im = PIX.boss(fr, !!f.rage); ombre(f.x, f.y, 30); const q = f.etat === 'vise' ? rnd(-1, 1) : 0; const s = f.flash > 0 ? PIX.white(im, 'b' + fr + !!f.rage) : im; g.drawImage(s, f.x - 20 + q | 0, f.y - 36 - (f.etat === 'leve' ? 3 : 0) | 0); return; }
-        const fr = Math.floor(f.pas) % 2, im = PIX.enemy(f.type, fr); ombre(f.x, f.y); g.globalAlpha = f.dort ? .85 : 1; g.drawImage(f.flash > 0 ? PIX.white(im, f.type + fr) : f.wind > 0 ? PIX.white(im, f.type + fr, '#ff6b5e') : im, f.x - 10 | 0, f.y - 18 | 0); g.globalAlpha = 1; if (f.hp < f.max) { R(g, f.x - 7, f.y - 20, 14, 2, '#17133a'); R(g, f.x - 7, f.y - 20, 14 * f.hp / f.max, 2, '#e5484d'); } }); } }
-  if (scene !== 'title') add(H.y, () => { if (H.hp <= 0) { g.save(); g.translate(H.x | 0, H.y | 0); g.rotate(-1.57); g.drawImage(PIX.person(PIX.HERO, 'hero', 'd', 0), -10, -14); g.restore(); return; } if (H.inv > 0 && scene === 'donjon' && (time * 16 | 0) % 2) return; if (scene === 'donjon') { R(g, H.x - 7, H.y - 1, 14, 3, '#ffd84a'); R(g, H.x - 5, H.y - 2, 10, 5, '#ffd84a'); } perso(PIX.HERO, H, H.dir); });
+    for (const f of foes) if (visible(f.x, f.y)) { if (f.wind > 0 && f.att === 'massue') { g.globalAlpha = .35; cercle(f.ix, f.iy, 20 * (1 - f.wind / f.wind0 * .6) | 0, '#e5484d', true); g.globalAlpha = 1; cercle(f.ix, f.iy, 20, '#e5484d'); }
+      if (f.boss) { if (f.etat === 'leve') { g.globalAlpha = .35; cercle(f.x, f.y, 40, '#e5484d', true); g.globalAlpha = 1; } if (f.etat === 'vise') { g.globalAlpha = .4; for (let i = 0; i < 12; i++) R(g, f.x + f.vx * i * 10 - 4, f.y + f.vy * i * 10 - 4, 8, 8, '#e5484d'); g.globalAlpha = 1; } }
+      add(f.y, () => f.boss ? dessineBoss(f) : dessineEnnemi(f)); } }
+  if (scene !== 'title') add(H.y, () => { if (H.hp <= 0) { g.save(); g.translate(H.x | 0, H.y | 0); g.rotate(-1.57); g.drawImage(PIX.person(PIX.HERO, 'hero', 'd', 0), -10, -14); g.restore(); return; } if (H.inv > 0 && scene === 'donjon' && (time * 16 | 0) % 2) return; if (scene === 'donjon') { R(g, H.x - 7, H.y - 1, 14, 3, '#ffd84a'); R(g, H.x - 5, H.y - 2, 10, 5, '#ffd84a'); } if (H.faux > 0) { const q = 1 - H.faux / H.fauxD, k = Math.sin(Math.min(1, q * 1.4) * 3.14) * 3, x = H.x, y = H.y; H.x += H.ax * k; H.y += H.ay * k; perso(PIX.HERO_FRAPPE, H, H.dir); H.x = x; H.y = y; } else perso(PIX.HERO, H, H.dir); });
+  if (H.faux > 0 && scene === 'donjon' && H.hp > 0) add(H.ay < -.3 ? H.y - .5 : H.y + 60, dessineFaux);
   L.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
-  if (H.swing > 0 && scene === 'donjon') { const a = Math.atan2(H.ay, H.ax), p = 1 - H.swing / .18, r = calc().portee - 4; for (let i = -6; i <= 6; i++) { const z = a + i * .17; if ((i + 6) / 12 > p + .3) continue; R(g, H.x + Math.cos(z) * r - 1, H.y - 6 + Math.sin(z) * r - 1, 3, 3, '#fff'); R(g, H.x + Math.cos(z) * (r - 4), H.y - 6 + Math.sin(z) * (r - 4), 2, 2, '#b9a7ff'); } }
-  for (const s of shots) { R(g, s.x - 2, s.y - 2, 5, 5, '#17133a'); R(g, s.x - 1, s.y - 1, 3, 3, s.c); }
-  for (const f of fx) { if (f.k === 'p') R(g, f.x, f.y, 2, 2, f.c); if (f.k === 't') { txt(g, f.s, (f.x | 0) + 1, (f.y | 0) + 1, '#17133a'); txt(g, f.s, f.x | 0, f.y | 0, f.c); } if (f.k === 'o') cercle(f.x, f.y, f.r * (1 - f.t * .9), f.c); if (f.k === 'l') { const n = 12; for (let i = 0; i <= n; i++) R(g, f.x + (f.x2 - f.x) * i / n + rnd(-2, 2), f.y + (f.y2 - f.y) * i / n + rnd(-2, 2), 2, 2, f.c); } }
+  for (const s of shots) { if (s.k) { dessineTir(s); continue; } R(g, s.x - 2, s.y - 2, 5, 5, '#17133a'); R(g, s.x - 1, s.y - 1, 3, 3, s.c); }
+  for (const f of fx) { if (f.k === 'p') R(g, f.x, f.y, 2, 2, f.c); if (f.k === 't') { txt(g, f.s, (f.x | 0) + 1, (f.y | 0) + 1, '#17133a'); txt(g, f.s, f.x | 0, f.y | 0, f.c); } if (FX[f.k]) FX[f.k](f, f.t / f.d); if (f.k === 'o') cercle(f.x, f.y, f.r * (1 - f.t * .9), f.c); if (f.k === 'l') { const n = 12; for (let i = 0; i <= n; i++) R(g, f.x + (f.x2 - f.x) * i / n + rnd(-2, 2), f.y + (f.y2 - f.y) * i / n + rnd(-2, 2), 2, 2, f.c); } }
   if (cibleA && !talk && scene !== 'title') { const y = cibleA.y - 26 + Math.sin(time * 5); R(g, cibleA.x - 6, y, 12, 11, '#17133a'); R(g, cibleA.x - 5, y + 1, 10, 9, '#ffd84a'); txt(g, 'A', cibleA.x - 1 | 0, y + 3 | 0, '#17133a'); }
   if (scene === 'village' && !Object.keys(save.defunts).length && !talk) { const m = MAISONS[0], x = m.x * TS + 24, y = (m.y + 3) * TS, d = Math.hypot(x - H.x, y - H.y); if (d > 60) { const q = Math.atan2(y - H.y, x - H.x); fleche(H.x + Math.cos(q) * 22, H.y - 8 + Math.sin(q) * 22); } else fleche(x, y - 34 + Math.sin(time * 5) * 2); }
   g.setTransform(1, 0, 0, 1, 0, 0); if (scene === 'donjon') hud(); };
@@ -374,6 +446,6 @@ let last = 0; const boucle = t => { requestAnimationFrame(boucle); const dt = Ma
 try { window.claude?.hot?.snapshot?.(() => { sauver(); return {}; }); } catch (e) {}
 
 // Accès pour les tests automatiques.
-if (location.hash === '#test') window.JEU = { genere, vaDonjon, vaVillage, vaMaison, maj, H, inp, keys, solideDe: solide, lit, pSalle, pDefunts, pGarage, menuPause, fermer, suite, gagneDefunt, dessine, versHeros, flot,
+if (location.hash === '#test') window.JEU = { cam, genere, vaDonjon, vaVillage, vaMaison, maj, H, inp, keys, solideDe: solide, lit, pSalle, pDefunts, pGarage, menuPause, fermer, suite, gagneDefunt, dessine, versHeros, flot,
   get save() { return save; }, set save(s) { save = propre(s); }, get run() { return run; }, get foes() { return foes; }, get allies() { return allies; }, get objs() { return objs; }, get scene() { return scene; }, get map() { return map; }, get talk() { return talk; }, set talk(v) { talk = v; }, propre, fusion, neuf };
 }

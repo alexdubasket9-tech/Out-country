@@ -76,10 +76,19 @@ const REVES = [
   { id: 'neige', nom: 'Terre enneigée' },
 ];
 
+// Les ennemis de la Grèce antique, tirés de la mythologie.
+// prep = temps de préparation visible avant le coup, att = animation de l'attaque,
+// des = distance minimale du départ (en salles), poids = fréquence, haut = hauteur du dessin.
 const ENNEMIS = {
-  ombre:   { nom: 'Ombre',   vie: 32, deg: 9, vit: 38, portee: 13, cad: 1.1, xp: 6 },
-  amphore: { nom: 'Amphore', vie: 52, deg: 14, vit: 30, portee: 13, cad: 1.4, xp: 9 },
-  gorgone: { nom: 'Gorgone', vie: 38, deg: 11, vit: 24, portee: 74, cad: 2.1, xp: 11, tir: true },
+  spartoi:  { nom: 'Spartoi', vie: 32, deg: 8, vit: 38, portee: 15, cad: 1.2, prep: .36, xp: 6, att: 'epee', des: 0, poids: 26, haut: 18, eclats: ['#f4eeda', '#d99a3c', '#241a2e'] },
+  satyre:   { nom: 'Satyre', vie: 26, deg: 6, vit: 46, portee: 28, cad: 1.8, prep: .4, xp: 6, att: 'cornes', bond: true, des: 0, poids: 20, haut: 17, eclats: ['#8a4f2c', '#d99a6c', '#2a1410'] },
+  harpie:   { nom: 'Harpie', vie: 26, deg: 7, vit: 44, portee: 36, cad: 2, prep: .42, xp: 8, att: 'serres', bond: true, vole: true, des: 1, poids: 16, haut: 27, eclats: ['#5f9ad0', '#8fc4e8', '#7b2d8e'] },
+  jarre:    { nom: 'Jarre de Pandore', vie: 48, deg: 11, vit: 30, portee: 16, cad: 1.5, prep: .42, xp: 9, att: 'maux', des: 2, poids: 12, haut: 17, eclats: ['#d9702e', '#2b1408', '#d58af2'] },
+  gorgone:  { nom: 'Gorgone', vie: 36, deg: 9, vit: 24, portee: 74, cad: 2.3, prep: .5, xp: 11, att: 'regard', tir: true, des: 2, poids: 13, haut: 20, eclats: ['#4fae3c', '#b9e08a', '#a3234f'] },
+  centaure: { nom: 'Centaure', vie: 36, deg: 8, vit: 34, portee: 84, cad: 2.5, prep: .55, xp: 11, att: 'fleche', tir: true, des: 2, poids: 11, haut: 20, eclats: ['#a5673c', '#3a2216', '#ffd84a'] },
+  cyclope:  { nom: 'Cyclope', vie: 72, deg: 12, vit: 22, portee: 24, cad: 2.3, prep: .75, xp: 17, att: 'massue', gros: true, des: 2, poids: 8, haut: 25, eclats: ['#c98a72', '#6b4a2e', '#fff'] },
+  // Le gardien des Enfers : un seul par donjon, dans une salle éloignée.
+  cerbere:  { nom: 'Cerbère', vie: 110, deg: 8, vit: 40, portee: 34, cad: 1.9, prep: .45, xp: 34, att: 'morsure', bond: true, feu: true, gros: true, haut: 26, eclats: ['#4a3a5e', '#e5484d', '#ffd84a'] },
 };
 const BOSS = { nom: 'Le Minotaure', vie: 1500, deg: 24, vit: 30, xp: 90 };
 

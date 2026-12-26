@@ -31,7 +31,9 @@ const bio=(c,n,x,y,w,h)=>{c.save();c.beginPath();c.rect(x,y,w,h);c.clip();const 
 const mk=(w,h,f)=>{const v=document.createElement('canvas');v.width=w;v.height=h;f(v.getContext('2d'));return v};
 const memo={};
 const cache=(k,f)=>memo[k]||(memo[k]=f());
-const HERO={tete:'hood',arme:'faux',p:{h:'#5b3fc4',c:'#4a31a8',d:'#ff4f8b',s:'#f6c9a0'}};
+const HERO={cle:'hero',robe:true,tete:'hood',arme:'faux',p:{h:'#5b3fc4',c:'#4a31a8',d:'#ff4f8b',s:'#f6c9a0'}};
+// Pendant une attaque, la petite faux quitte sa main : la grande faux spectrale prend le relais.
+const HERO_FRAPPE={...HERO,cle:'heroF',arme:''};
 const frameRows=(tete,robe,dir,fr)=>{
   let hd=H[tete].slice(), bd=(robe?Rb:B).slice();
   if(dir==='u')hd=hd.map((r,j)=>j>1&&j<7?r.replace(/[se]/g,'h'):r);
@@ -54,29 +56,104 @@ const weapon=(c,a)=>{const o='#17133a';
 const person=(d,key,dir,fr,aura)=>cache(['p',key,dir,fr,aura].join(),()=>mk(20,22,c=>{
   const base=dir==='l'?'r':dir;
   if(dir==='l'){c.translate(20,0);c.scale(-1,1)}
-  const draw=(q)=>{S(q,frameRows(d.tete,d===HERO,base,fr),4,4,{o:'#17133a',e:'#17133a',...d.p})};
+  const draw=(q)=>{S(q,frameRows(d.tete,d.robe,base,fr),4,4,{o:'#17133a',e:'#17133a',...d.p})};
   if(aura){const t=mk(20,22,draw);const x=t.getContext('2d');x.globalCompositeOperation='source-in';R(x,0,0,20,22,aura);
     for(const[i,j]of[[-1,0],[1,0],[0,-1],[0,1]])c.drawImage(t,i,j)}
   if(base==='u'){weapon(c,d.arme);draw(c)}else{draw(c);weapon(c,d.arme)}
 }));
 const white=(img,k,col='#fff')=>cache('w'+k+col,()=>mk(img.width,img.height,c=>{c.drawImage(img,0,0);c.globalCompositeOperation='source-in';R(c,0,0,99,99,col)}));
 
-const AMP=['...oooooo...','...occcco...','....occo....','.oooccccooo.','.o.occcco.o.','..occcccco..','..ohehheho..','..oheHHeho..','..occcccco..','...occcco...','....occo....','...oooooo...'];
-const GOR=['.g..g..g..g.','..g.gggg.g..','.gggggggggg.','g.gssssssg.g','..gseesees..','.ggsseessgg.','...sssess...','..oocccoo...','.occcccccco.','.socddddcos.','..occcccco..','..occcccco..','.oocccccco..','..ooooooooo.'];
-const enemy=(t,fr)=>cache('e'+t+fr,()=>mk(20,20,c=>{
-  if(t==='ombre'){S(c,BL,4,fr?8:9,{o:'#12081c',c:'#7b2d8e',e:'#fff'});R(c,7,11,3,1,'#b06ac4')}
-  if(t==='amphore'){S(c,AMP,4,fr?5:7,{o:'#3a1608',c:'#d9702e',h:'#2b1408',e:'#ffd84a',H:'#d9702e'})}
-  if(t==='gorgone'){S(c,GOR,4,fr?4:5,{o:'#17133a',g:'#4fae3c',s:'#b9e08a',e:'#e5484d',c:'#a3234f',d:'#ffd84a'})}
-}));
-const boss=(fr,rage)=>cache('boss'+fr+rage,()=>mk(40,38,c=>{const o='#1a0a10',b=rage?'#a8341f':'#7a4526',l=rage?'#d9572f':'#a5673c';
-  const y=fr?1:0;
+// Rotation au pixel près (aucun flou) autour du point (px, py). L'image tournée est centrée dans une toile de 72 x 72.
+const TOURS=48;
+const rot=(key,img,px,py,angle,flip)=>{const n=((Math.round(angle/6.2832*TOURS)%TOURS)+TOURS)%TOURS;
+  return cache(['rot',key,n,!!flip].join(),()=>mk(72,72,c=>{const w=img.width,h=img.height,src=img.getContext('2d').getImageData(0,0,w,h).data,out=c.createImageData(72,72),a=n/TOURS*6.2832,co=Math.cos(a),si=Math.sin(a);
+    for(let y=0;y<72;y++)for(let x=0;x<72;x++){const dx=x-36,dy=y-36,u=Math.round(co*dx+si*dy+px),v=Math.round((flip?-1:1)*(co*dy-si*dx)+py);if(u<0||v<0||u>=w||v>=h)continue;const i=(u+v*w)*4,j=(x+y*72)*4;for(let k=0;k<4;k++)out.data[j+k]=src[i+k]}
+    c.putImageData(out,0,0)}))};
+// Entoure un dessin d'un contour sombre d'un pixel.
+const cerne=(w,h,o,f)=>mk(w,h,c=>{const t=mk(w,h,f),n=mk(w,h,q=>{q.drawImage(t,0,0);q.globalCompositeOperation='source-in';R(q,0,0,w,h,o)});for(const[i,j]of[[-1,0],[1,0],[0,-1],[0,1]])c.drawImage(n,i,j);c.drawImage(t,0,0)});
+
+// La grande faux : manche le long de l'axe x, lame qui part vers le bas. Main du héros en (2, 6).
+const FAUX=cerne(32,24,'#17133a',c=>{R(c,3,5,22,2,'#8a5a3c');R(c,3,5,22,1,'#b98a6a');R(c,8,5,2,2,'#ffd84a');R(c,21,4,3,4,'#5b3fc4');
+  for(let y=4;y<22;y++)for(let x=5;x<31;x++){const e=Math.hypot(x-15,y-6),i=Math.hypot(x-11.5,y-4.5);if(e<=14&&i>13)R(c,x,y,1,1,e>12.6?'#fff':i<14?'#8f7ff0':'#dfe6ff')}});
+const faux=(angle,flip)=>rot('faux',FAUX,2,6,angle,flip);
+// La hache du Minotaure. Main en (3, 9).
+const HACHE=cerne(36,19,'#1a0a10',c=>{R(c,2,8,30,2,'#8a5a3c');R(c,2,8,30,1,'#b98a6a');R(c,25,5,5,9,'#8fa0c4');for(const m of[0,1])for(let i=0;i<5;i++)R(c,24-i/2,m?13-0+i*.8:5-i*.8,7+i,1,i>3?'#fff':'#cfd8ee')});
+const hache=(angle,flip)=>rot('hache',HACHE,3,9,angle,flip);
+
+// ---------- ennemis de la Grèce antique ----------
+// Toile de 36 x 36, pieds en (18, 32), tournés vers la droite.
+// pose : 0 et 1 = marche, 2 = prépare son coup, 3 = frappe.
+const miroir=r=>r.map(q=>[...q].reverse().join(''));
+const SPA={tete:['...rrrrr....','..rroooooo..','.rrobbbbbbo.','.robbbbbbbo.','.robbwwwwwo.','.robbwewweo.','..obbwwwwwo.','...oowowoo..'],
+  corps:['...owwwwo...','..owoooowo..','..owwwwwwo..','..owoooowo..','...owwwwo...','..orrrrrro..'],
+  jambes:[['...owoowo...','...owoowo...','..owwoowwo..'],['..owo..owo..','.owo....owo.','.owwo...owwo']]};
+const SAT={tete:['.kk....kk...','.kkoooookk..','..ommmmmmo..','.osmmssmmso.','..ossesseo..','..ossssnso..','...obbbbo...','....obbo....'],
+  corps:['..osssssso..','.osossssoso.','.osossssoso.','..ommmmmmo..'],
+  jambes:[['..ommmmmmo..','..ommoommo..','...omoomo...','..okko.okko.'],['..ommmmmmo..','.ommo..ommo.','.omo....omo.','okko....okko']]};
+const HAR={tete:['...oooooo...','..ohhhhhho..','.ohhhhssso..','.ohhhseseo..','.ohhsssssyy.','.ohhosssoo..'],
+  corps:['..ohcccco...','.o.ocdcdco..','...occcccoo.','...ocdcdco..','....occco...','....oyoyo...','...yy.yy....'],
+  aile:['oo........','owoo......','owwwoo....','odwwwwoo..','.odwwwwwo.','.oodwwwwwo','...oodwwwo','.....ooooo']};
+const CEN={cheval:['.oo..ooooooooo....','ommoobbbbbbbbboo..','ommobbbbbbbbbbbbo.','ommobbbbbbbbbbbbo.','omo.obbbbbbbbbbbo.','.o..obbbooooobbbo.'],
+  pattes:[['....obo.obo.oboobo','....obo.obo.oboobo','....oko.oko.okooko'],['...obo..oboobo.obo','..obo..obo.obo..obo','..oko..oko.oko..oko']],
+  homme:['..ooooo..','.ohhhhho.','.ohhssso.','.ohseseo.','.ohsssso.','..ohhho..','.osssssso','osssssso.','.osssss..','.osssss..']};
+const GOR={cheveux:[['.g..g..g..g.','..g.gggg.g..','.gggggggggg.'],['g..g....g..g','.g.gggggg.g.','.gggggggggg.'],['g.g.g..g.g.g','g.g.gggg.g.g','.gggggggggg.']],
+  tete:['g.gssssssg.g','..gseesees..','.ggsseessgg.','...sssess...'],
+  corps:['..oocccoo...','.occcccccco.','.socddddcos.','..occcccco..'],
+  queue:['..ottuutto..','.ottuuuutto.','otttttttttoo','ottuuuuuuttt','.ooooooooooo']};
+const CYC={tete:['...ooooooo...','..osssssssoo.','.osssssssssso','.ossswwwwwsso','.osswwweewsso','.osswwweewsso','.ossswwwwwsso','.ossssssssso.','.ossoooooosso','.osswoowoosso','..ossssssso..'],
+  corps:['..ooosssssssoo..','.osssssssssssso.','osssssssssssssso','ossosssssssososo','ossosssssssososo','osso.ossssso.oso','.oo.ommmmmmmo.o.','....ommlmmlmo...','....ommmmmmmo...'],
+  jambes:[['....osso.osso...','....osso.osso...','...ossso.ossso..'],['...osso...osso..','..osso.....osso.','..ossso....ossso']]};
+const JAR=['...occcco...','...occcco...','.oooccccooo.','.o.occcco.o.','.oocccccc oo.'.replace(' ',''),'.occccccccc.','ohhhhhhhhhho','occeeccceeco','occeHccceHco','ohhhhhhhhhho','.occcccccco.','..occcccco..','...occcco...','..oooooooo..'];
+const GUEULE=[['..oo........','.obbo.......','.obbbooo....','obbblllboo..','obbbeelbbbo.','obbbbbbbbbno','obbbbbbbbboo','.obbbowowoo.','..obbbbbo...','...ooooo....'],
+  ['..oo........','.obbo.oooo..','.obbbblllbo.','obbbbeelbbno','obbbbbbbbboo','obbbbowowo..','obbborrrr...','.obbbrrwow..','..obbbbbbbo.','...ooooooo..']];
+const ENN={
+  spartoi:(c,q)=>{const p={o:'#241a2e',r:'#e5484d',b:'#d99a3c',w:'#f4eeda',e:'#e5484d'},x=[12,12,10,14][q],y=q==1?14:15;
+    if(q==2){R(c,8,6,2,2,'#8a5a3c');for(let i=0;i<9;i++)R(c,9-i*.4,7-i*.0+i*-.7,2,2,'#e8eefc');R(c,9,8,3,6,'#f4eeda')}
+    S(c,SPA.jambes[q&1],12,29,p);S(c,SPA.corps,x,y+8,p);S(c,SPA.tete,x,y,p);
+    if(q<2){R(c,x+11,y+3,2,8,'#e8eefc');R(c,x+10,y+11,4,1,'#8a5a3c');R(c,x+11,y+12,2,2,'#8a5a3c')}
+    if(q==3){R(c,x+9,y+9,5,2,'#f4eeda');R(c,x+13,y+8,1,4,'#8a5a3c');R(c,x+14,y+9,8,2,'#e8eefc');R(c,x+14,y+9,8,1,'#fff')}
+    R(c,x-1,y+8,6,7,p.o);R(c,x-2,y+9,8,5,p.o);R(c,x-1,y+9,6,5,p.b);R(c,x,y+10,4,3,p.r);R(c,x+1,y+11,2,1,'#ffd84a')},
+  satyre:(c,q)=>{const p={o:'#2a1410',k:'#e8dcc0',m:'#8a4f2c',s:'#d99a6c',e:'#17133a',b:'#5a2f18',n:'#b5542a'};const[tx,ty,cx,cy]=[[12,16,12,24],[12,15,12,23],[9,15,11,24],[18,20,15,24]][q];
+    S(c,SAT.jambes[q&1],12,28,p);S(c,SAT.corps,cx,cy,p);S(c,SAT.tete,tx,ty,p)},
+  harpie:(c,q)=>{const p={o:'#1d1436',h:'#7b2d8e',s:'#e8c6b0',e:'#e5484d',c:'#4f7fb0',d:'#8fc4e8',w:'#5f9ad0',y:'#ffd84a'},haut=q==0||q==2,ar=haut?HAR.aile:[...HAR.aile].reverse(),y=q==3?14:12,ay=haut?y-1:y+6;
+    const rp={...p,d:'#37598a'};S(c,ar,3,ay,rp);S(c,miroir(ar),23,ay,rp);S(c,HAR.corps,12,y+6,p);S(c,HAR.tete,12+(q==3?2:0),y,p);
+    if(q==3){for(const x of[14,19,24]){R(c,x,y+12,2,4,p.y);R(c,x+1,y+15,2,2,'#fff')}}},
+  centaure:(c,q)=>{const p={o:'#24140e',b:'#a5673c',m:'#3a2216',k:'#33334a',s:'#e0a878',h:'#5a3522',e:'#17133a'},dy=q==1?-1:0;
+    S(c,CEN.pattes[q&1],6,29,p);S(c,CEN.cheval,6,23+dy,p);const x=q==2?16:17,y=14+dy;S(c,CEN.homme,x,y,p);
+    const bx=q==3?29:27;for(const[i,j]of[[0,0],[1,1],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[1,8],[0,9]])R(c,bx+i,y+3+j,1,1,'#ffd84a');
+    if(q==2){for(let i=0;i<5;i++){R(c,bx-i,y+3+i,1,1,'#fff');R(c,bx-i,y+12-i,1,1,'#fff')}R(c,bx-5,y+7,11,1,'#fff');R(c,bx+5,y+6,2,3,'#e8eefc')}else R(c,bx,y+4,1,8,'#fff');
+    R(c,x+7,y+7,bx-x-6,2,p.s)},
+  gorgone:(c,q)=>{const p={o:'#17133a',g:'#4fae3c',s:'#b9e08a',e:q==2?'#ffd84a':q==3?'#fff':'#e5484d',c:'#a3234f',d:'#ffd84a',t:'#3f9a5f',u:'#c6e88a'},y=q==2?12:q==3?14:q==1?14:13;
+    R(c,13,y+9,9,28-y-7,p.o);R(c,14,y+9,7,28-y-7,p.t);R(c,16,y+11,3,28-y-10,p.u);S(c,GOR.queue,q==1?13:12,28,p);S(c,GOR.corps,12,y+7+(q==2?1:0),p);S(c,[...GOR.cheveux[q==3?2:q],...GOR.tete],12,y,p);
+    if(q>1){R(c,10,y+5,2,5,p.s);R(c,24,y+5,2,5,p.s);R(c,11,y+9,3,2,p.s);R(c,22,y+9,3,2,p.s)}},
+  cyclope:(c,q)=>{const p={o:'#1c1426',s:'#c98a72',w:'#fff',e:'#2673b8',m:'#6b4a2e',l:'#c9a865'},x=[10,10,8,12][q],y=q==1?8:q==3?11:9;
+    const club=(a,b,w,h)=>{R(c,a-1,b-1,w+2,h+2,p.o);R(c,a,b,w,h,'#8a5a3c');R(c,a+1,b+1,1,Math.max(1,h-3),'#b98a6a');R(c,a+w-2,b+h/2,1,1,'#e8eefc')};
+    if(q==2){club(1,1,6,12);R(c,4,13,3,9,p.o);R(c,5,13,1,8,'#8a5a3c')}
+    S(c,CYC.jambes[q&1],10,29,p);S(c,CYC.corps,x-1,y+11,p);S(c,CYC.tete,x+1,y,p);
+    if(q<2){club(x+14,y+3,5,11);R(c,x+15,y+14,3,6,'#8a5a3c');R(c,x+13,y+16,4,3,p.s)}
+    if(q==3){R(c,x+12,y+15,6,3,p.s);club(x+16,y+14,8,6)}},
+  jarre:(c,q)=>{const p={o:'#3a1608',c:'#d9702e',h:'#2b1408',e:q>1?'#ff5ad0':'#ffd84a',H:'#fff'},x=[12,12,11,14][q],y=q==1?17:q==2?18:18;
+    if(q>1){for(const[a,b,w,h]of q==2?[[3,-5,6,6],[2,-3,3,3],[8,-7,2,2]]:[[2,-8,8,9],[7,-12,7,7],[12,-9,5,5],[0,-6,3,4]])R(c,x+a,y+b,w,h,'#7b2d8e');for(const[a,b,w,h]of q==2?[[5,-4,2,2]]:[[4,-7,4,5],[9,-10,3,3]])R(c,x+a,y+b,w,h,'#d58af2');if(q==3){R(c,x+9,y-10,1,2,'#fff');R(c,x+12,y-10,1,2,'#fff')}}
+    S(c,JAR,x,y,p);for(let i=0;i<10;i+=3){R(c,x+1+i,y+6,2,1,'#ffd84a');R(c,x+1+i,y+9,2,1,'#ffd84a')}
+    const ly=q<2?y-2:q==2?y-9:y-11,lx=q==3?x-4:x+2;R(c,lx,ly,8,3,p.o);R(c,lx+1,ly,6,2,'#f08a3c');R(c,lx+3,ly-1,2,1,p.o)},
+  cerbere:(c,q)=>{const p={o:'#0e0a18',b:'#4a3a5e',l:'#7a6796',e:'#ffd84a',n:'#e5484d',w:'#fff',r:'#e5484d'},x=[0,0,-1,1][q],y=q==1?17:18,k=[0,1,2,1][q];
+    for(const[a,b]of q&1?[[4,-1],[9,1],[15,-1],[20,1]]:[[5,0],[9,0],[16,0],[20,0]]){R(c,x+a-1+b,y+8,5,7,p.o);R(c,x+a+b,y+8,3,6,p.b);R(c,x+a+b+1,y+13,3,1,'#fff')}
+    R(c,x+4,y+2,20,9,p.o);R(c,x+6,y+1,17,11,p.o);R(c,x+5,y+3,18,7,p.b);R(c,x+7,y+2,16,2,p.l);R(c,x+9,y+10,5,1,p.o);
+    R(c,x+2,y-1-k,3,6+k,p.o);R(c,x,y-4-k,4,4,p.o);R(c,x+3,y-1-k,1,5+k,'#4fae3c');R(c,x+1,y-3-k,2,2,'#4fae3c');R(c,x+1,y-3-k,1,1,'#ffd84a');
+    const h=GUEULE[q==3?1:0],hx=x+19;R(c,x+14,y-3,9,8,p.o);R(c,x+15,y-3,7,8,p.b);R(c,x+15,y+1,8,2,'#e5484d');R(c,x+17,y+1,1,2,p.e);R(c,x+20,y+1,1,2,p.e);
+    S(c,h,hx-8,y-11+(q==2?-1:0),p);S(c,h,hx+(q==3?3:2),y-6,p);S(c,h,hx-3+(q==3?2:0),y+3,p)},
+};
+const enemy=(t,q,flip)=>cache(['e',t,q,!!flip].join(),()=>mk(36,36,c=>{if(flip){c.translate(36,0);c.scale(-1,1)}ENN[t](c,q)}));
+// Le Minotaure, sans sa hache (elle bouge à part). tete = de combien il baisse la tête pour charger.
+const boss=(fr,rage,tete=0)=>cache(['boss',fr,rage,tete].join(),()=>mk(40,44,c=>{const o='#1a0a10',b=rage?'#a8341f':'#7a4526',l=rage?'#d9572f':'#a5673c';
+  const y=fr?1:0,h=y+tete;
   R(c,11,28,7,9-y,o);R(c,22,28,7,8+y,o);R(c,12,28,5,6,b);R(c,23,28,5,6,b);
   R(c,7,15+y,26,16,o);R(c,8,16+y,24,14,b);R(c,11,17+y,8,5,l);R(c,21,17+y,8,5,l);R(c,8,26+y,24,4,'#f2ead2');R(c,18,26+y,4,4,'#ffd84a');
   R(c,3,16+y,6,13,o);R(c,4,17+y,4,11,l);R(c,31,16+y,6,13,o);R(c,32,17+y,4,11,l);
-  R(c,12,4+y,16,14,o);R(c,13,5+y,14,12,b);R(c,15,11+y,10,7,o);R(c,16,12+y,8,5,l);R(c,17,14+y,2,1,o);R(c,21,14+y,2,1,o);R(c,19,16+y,2,2,'#ffd84a');
-  R(c,15,8+y,3,2,'#fff');R(c,22,8+y,3,2,'#fff');R(c,16,8+y,2,2,'#e5484d');R(c,22,8+y,2,2,'#e5484d');
-  for(const m of[0,1]){const X=(x,w)=>m?40-x-w:x;R(c,X(6,2),5+y,7,4,o);R(c,X(6,6),5+y,6,3,'#fff6dd');R(c,X(4,4),0+y,4,7,o);R(c,X(5,2),1+y,2,6,'#fff6dd')}
-  R(c,34,6+y,2,29,'#8a5a3c');R(c,30,6+y,10,8,o);R(c,31,7+y,8,6,'#cfd8ee');R(c,34,6+y,2,8,'#8a5a3c')}));
+  R(c,12,4+h,16,14,o);R(c,13,5+h,14,12,b);R(c,15,11+h,10,7,o);R(c,16,12+h,8,5,l);R(c,17,14+h,2,1,o);R(c,21,14+h,2,1,o);R(c,19,16+h,2,2,'#ffd84a');
+  R(c,15,8+h,3,2,'#fff');R(c,22,8+h,3,2,'#fff');R(c,16,8+h,2,2,'#e5484d');R(c,22,8+h,2,2,'#e5484d');
+  for(const m of[0,1]){const X=(x,w)=>m?40-x-w:x;R(c,X(6,7),5+h,7,4,o);R(c,X(6,6),5+h,6,3,'#fff6dd');R(c,X(4,4),0+h,4,7,o);R(c,X(5,2),1+h,2,6,'#fff6dd')}
+}));
 
 // ---------- maisons du village (48 x 62, collision sur les 48 px du bas) ----------
 const house=(m)=>cache('h'+m.id,()=>mk(60,66,c=>{const o='#17133a';
@@ -134,5 +211,5 @@ const pillar=(c,x,y)=>{R(c,x+1,y+12,14,4,'#0003');col(c,x+3,y-9,24)};
 const grave=(c,x,y,done)=>{R(c,x+1,y+13,14,3,'#0003');R(c,x+2,y-1,12,15,'#17133a');R(c,x+3,y,10,13,done?'#8b8799':'#e9e4f5');R(c,x+5,y+3,6,1,'#17133a');R(c,x+7,y+2,2,6,done?'#5f5a70':'#5b3fc4');R(c,x+3,y+11,10,2,'#7fae5a');};
 const chest=(c,x,y,open)=>{R(c,x+1,y+3,14,12,'#17133a');R(c,x+2,y+4,12,5,open?'#17133a':'#c4844f');R(c,x+2,y+9,12,5,'#a5673c');R(c,x+7,y+7,2,4,'#ffd84a');if(open)R(c,x+2,y+1,12,3,'#c4844f')};
 const bed=(c,x,y)=>{R(c,x,y,16,16,'#17133a');R(c,x+1,y+1,14,14,'#fff');R(c,x+3,y+2,10,4,'#dfe6ff');R(c,x+1,y+8,14,7,'#d93b72')};
-return {R,T,F,heart,star,soul,tree,bio,stars,mk,person,HERO,white,enemy,boss,house,grass,vtile,prop,itile,drawInterior,dtile,pillar,grave,chest,bed,rng};
+return {R,T,F,heart,star,soul,tree,bio,stars,mk,person,HERO,HERO_FRAPPE,white,enemy,boss,faux,hache,house,grass,vtile,prop,itile,drawInterior,dtile,pillar,grave,chest,bed,rng};
 })();

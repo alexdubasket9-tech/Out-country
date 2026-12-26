@@ -13,7 +13,7 @@ Première version jouable :
 - un donjon généré au hasard, la Grèce antique, avec son boss ;
 - 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Gorgone, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;
 - la faux spectrale du héros, qui apparaît à chaque attaque ;
-- des temps de recharge (attaque 3 s, esquive 4 s, Réveil 10 s), réglables en haut de `donnees.js` ;
+- des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s), réglables en haut de `donnees.js` ;
 - 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
 - les améliorations du héros, des défunts et de l'équipement.
 

@@ -1,9 +1,11 @@
 // ============================================================
 // LE JEU. Les données (défunts, objets, village) sont dans donnees.js,
-// les dessins dans sprites.js.
+// les dessins dans pinceau.js, personnages.js, ennemis.js, decors.js et sprites.js.
 // ============================================================
 {
-const W = 160, HH = 144, TS = 16;
+const TS = 16;
+let Q = 1; // finesse : combien de points de l'écran pour un pixel du jeu (les déplacements glissent entre deux pixels)
+let W = 160, HH = 144, MARGE = [0, 0]; // taille de la vue en pixels du jeu, et marges sous le bandeau et les boutons : voir taille()
 const $ = id => document.getElementById(id);
 const cv = $('cv'), g = cv.getContext('2d');
 const { R, T: txt } = PIX;
@@ -111,7 +113,7 @@ const axe = () => { let x = inp.x, y = inp.y; if (keys.has('l')) x--; if (keys.h
 const toast = (t, c = '#fff', ms = 2600) => { const d = document.createElement('div'); d.textContent = t; d.style.setProperty('--c', c); const box = $('toasts'); box.append(d); while (box.children.length > 2) box.firstChild.remove(); setTimeout(() => d.remove(), ms); };
 let talk = null;
 const parler = (lignes, fin) => { talk = { l: lignes, i: 0, fin }; montre(); };
-const montre = () => { const [w, s] = talk.l[talk.i]; $('talk').hidden = false; $('who').textContent = w; $('who').hidden = !w; $('say').textContent = s; SON.mot(); };
+const montre = () => { const [w, s, qui] = talk.l[talk.i], p = $('tete'); p.hidden = !qui; if (qui) { p.width = p.height = 64; p.getContext('2d').drawImage(PIX.portrait(qui), 0, 0); } $('talk').hidden = false; $('who').textContent = w; $('who').hidden = !w; $('say').textContent = s; SON.mot(); };
 const suite = () => { if (!talk) return; if (++talk.i < talk.l.length) return montre(); const f = talk.fin; talk = null; $('talk').hidden = true; f && f(); };
 $('talk').addEventListener('click', suite);
 
@@ -122,7 +124,7 @@ const calc = () => { const s = save.stats, a = OBJETS[save.arme], b = OBJETS[sav
     vit: 62 * (1 + s.vitesse * .025 + (b.vit || 0)), soin: 1 + s.esprit * .05, reveil: 16 + s.esprit * 5 + (a.reveil || 0) }; };
 const puissance = id => { const d = DEF[id], q = save.defunts[id]; return (1 + (q.lvl - 1) * .12) * (1 + q.et * .15) * (1 + save.stats[d.aff] * .06) * (1 + save.stats.lien * .04); };
 const gagneXp = n => { save.xp += n; while (save.xp >= xpHero() && save.lvl < 99) { save.xp -= xpHero(); save.lvl++; save.pts += 2; const v = calc().vie; H.max = v; H.hp = Math.min(v, H.hp + v * .4); SON.niveau(); toast('Niveau ' + save.lvl + ' ! +2 points', '#ffd84a'); }
-  for (const id of save.equipe) { const q = save.defunts[id]; q.xp += n * .7; while (q.xp >= xpDef(q.lvl) && q.lvl < 99) { q.xp -= xpDef(q.lvl); q.lvl++; const m = allies.find(z => z.id === id); if (m) { fxTexte(m.x, m.y - 20, 'NIV ' + q.lvl, '#ffd84a'); statsAllie(m); } } } };
+  for (const id of save.equipe) { const q = save.defunts[id]; q.xp += n * .7; while (q.xp >= xpDef(q.lvl) && q.lvl < 99) { q.xp -= xpDef(q.lvl); q.lvl++; const m = allies.find(z => z.id === id); if (m) { fxTexte(m.x, m.y - 28, 'NIV ' + q.lvl, '#ffd84a'); statsAllie(m); } } } };
 const gagneDefunt = (id, x, y) => {
   const d = DEF[id], r = RARETES[d.rarete], q = save.defunts[id]; SON.ame(); if (run) run.ames.push(id);
   if (!q) { save.defunts[id] = { lvl: Math.max(1, Math.floor(save.lvl * .7)), xp: 0, et: 0, dbl: 0 }; toast(`${d.nom}, ${d.metier.toLowerCase()} (${r.nom.toLowerCase()}), rejoint l'aventure\u00a0!`, r.c, 4200);
@@ -138,7 +140,7 @@ const tirage = (fort) => { const roll = () => { const l = DEFUNTS.filter(d => !f
 
 // ---------------- monde ----------------
 let scene = 'title', map = null, mw = 0, mh = 0, layer = null, time = 0, run = null, fige = 0, gel = 0, secousse = 0;
-const H = { x: 0, y: 0, hp: 100, max: 100, dir: 'd', ax: 0, ay: 1, pas: 0, cd: 0, dash: 0, dcd: 0, inv: 0, swing: 0, hw: 4,
+const H = { x: 0, y: 0, hp: 100, max: 100, dir: 'd', ax: 0, ay: 1, pas: 0, cd: 0, dash: 0, glisse: 0, trace: 0, dcd: 0, inv: 0, swing: 0, hw: 4,
   faux: 0, fauxD: .42, sens: 1, // la faux : temps restant, durée, sens du balayage (il alterne)
   rcd: 0, rite: 0, riteFait: false, tampon: 0 }; // Réveil : recharge et geste en cours. tampon : un appui juste avant la fin de la recharge compte
 let allies = [], foes = [], shots = [], items = [], fx = [], objs = [], habitants = [];
@@ -149,34 +151,41 @@ const solide = (tx, ty) => { const c = at(tx, ty); if (c === null) return true; 
 const libre = (x, y, hw) => { const h = Math.min(hw, 5); return !solide((x - hw) / TS | 0, (y - h) / TS | 0) && !solide((x + hw) / TS | 0, (y - h) / TS | 0) && !solide((x - hw) / TS | 0, (y + 2) / TS | 0) && !solide((x + hw) / TS | 0, (y + 2) / TS | 0); };
 const bouge = (e, dx, dy) => { const hw = e.hw || 4, n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 4) || 1; let ok = false;
   for (let i = 0; i < n; i++) { if (libre(e.x + dx / n, e.y, hw)) { e.x += dx / n; ok = true; } if (libre(e.x, e.y + dy / n, hw)) { e.y += dy / n; ok = true; } } return ok; };
+// La marche suit la distance vraiment parcourue : un cycle de deux pas couvre une foulée, plus longue quand on va plus vite.
+const FOULEE = { jarre: 15, centaure: 40, cerbere: 38, cyclope: 27, gorgone: 24, boss: 32 };
+const avance = (e, dt) => { const l = e.vuX === undefined ? 0 : Math.hypot(e.x - e.vuX, e.y - e.vuY); e.vuX = e.x; e.vuY = e.y; if (dt <= 0) return;
+  const saut = l > 14 || e.dash > 0 || e.bond > 0 || e.flash > 0; e.allure = (e.allure || 0) + ((saut ? e.allure || 0 : l / dt) - (e.allure || 0)) * (1 - Math.exp(-14 * dt));
+  if (e.allure > 7) { e.repos = 0; e.bouge = true; if (!saut) e.pas = ((e.pas || 0) + l / (FOULEE[e.type] || 18 + e.allure * .2)) % 1; } else if ((e.repos = (e.repos || 0) + dt) > .09) { e.bouge = false; e.pas = 0; }
+  e.court = e.allure > (e.court ? 40 : 48); };
+const animer = dt => { for (const l of [[H], allies, foes, habitants]) for (const e of l) avance(e, dt); };
+const souffle = e => ((time * .75 + (e.rythme ||= Math.random())) % 1) < .5; // respiration au repos
+const image = e => e.bouge ? Math.floor(e.pas * 8) % 8 : souffle(e) ? -2 : -1;
 const vue = (a, b) => { const n = Math.ceil(dist(a, b) / 6); for (let i = 1; i < n; i++) if (solide((a.x + (b.x - a.x) * i / n) / TS | 0, (a.y - 2 + (b.y - a.y) * i / n) / TS | 0)) return false; return true; };
-const regarde = (e, x, y) => { if (Math.abs(x) > Math.abs(y) * .8) e.dir = x > 0 ? 'r' : 'l'; else if (y) e.dir = y > 0 ? 'd' : 'u'; };
+const regarde = (e, x, y) => { if (Math.abs(x) > Math.abs(y) * ('lr'.includes(e.dir) ? .7 : 1.3)) // on garde sa direction dans les diagonales, sinon le personnage hésite
+    e.dir = x > 0 ? 'r' : 'l'; else if (y) e.dir = y > 0 ? 'd' : 'u'; };
 
 // ---------------- village et maison ----------------
-const couche = () => { layer = PIX.mk(mw * TS, mh * TS, c => {
-  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const n = (x * 7 + y * 13 + x * y) % 23, ch = map[y][x];
-    if (scene === 'village') { PIX.grass(c, x * TS, y * TS, n); PIX.vtile[ch](c, x * TS, y * TS, n, x, y); if (ch === '~') { if (at(x, y - 1) !== '~') R(c, x * TS, y * TS, 16, 3, '#2f7f5a'); if (at(x - 1, y) !== '~') R(c, x * TS, y * TS, 2, 16, '#2f7f5a'); if (at(x + 1, y) !== '~') R(c, x * TS + 14, y * TS, 2, 16, '#2f7f5a'); } }
-    else { (ch === '#' ? PIX.itile['#'] : PIX.itile['.'])(c, x * TS, y * TS, n, x, y); if (ch === 'D') { R(c, x * TS, y * TS + 6, 16, 10, '#17133a'); R(c, x * TS, y * TS + 6, 16, 2, '#ffd84a'); } } }
-  if (scene === 'maison') PIX.drawInterior(c); }); };
+const couche = () => { layer = scene === 'village' ? PIX.solVillage(map) : PIX.solMaison(map); };
 const peupler = () => { const lieux = [[9, 7], [6, 9], [15, 9], [6, 12], [12, 13], [18, 9], [9, 15], [14, 6], [22, 8], [5, 14]];
   habitants = Object.keys(save.defunts).map((id, i) => { const [x, y] = lieux[i % lieux.length]; return { id, x: x * TS + 8, y: y * TS + 10, hx: x * TS + 8, hy: y * TS + 10, dir: 'd', t: rnd(0, 3), act: 'pause', vx: 0, vy: 0, pas: 0, hw: 4, n: 0 }; }); };
-const vaVillage = (x, y) => { scene = 'village'; map = VILLAGE; mh = map.length; mw = map[0].length; couche(); H.x = x; H.y = y; allies = []; foes = []; shots = []; items = []; fx = []; objs = []; run = null; peupler(); camera(true); objectif(); $('aLab').textContent = 'Parler'; };
-const vaMaison = (lit) => { scene = 'maison'; map = INTERIEUR; mh = map.length; mw = map[0].length; couche(); H.x = lit ? 58 : 80; H.y = lit ? 62 : 118; H.dir = lit ? 'd' : 'u'; H.max = calc().vie; H.hp = H.max; camera(true); objectif(); $('aLab').textContent = 'Agir'; };
+const vaVillage = (x, y) => { scene = 'village'; map = VILLAGE; mh = map.length; mw = map[0].length; couche(); H.x = x; H.y = y; allies = []; foes = []; shots = []; items = []; fx = []; objs = []; run = null; peupler(); camera(true); objectif(); };
+const vaMaison = (lit) => { scene = 'maison'; map = INTERIEUR; mh = map.length; mw = map[0].length; couche(); H.x = lit ? 58 : 80; H.y = lit ? 62 : 118; H.dir = lit ? 'd' : 'u'; H.max = calc().vie; H.hp = H.max; camera(true); objectif(); };
+let but = '';
 const objectif = () => { let t = ''; const n = Object.keys(save.defunts).length;
-  if (scene === 'village' && !n) t = 'Rentre chez toi : toit rouge'; if (scene === 'maison' && !n) t = 'Approche du lit et appuie sur A';
-  if (scene === 'donjon' && !n) t = 'Approche de la stèle et appuie sur A';
-  $('goal').textContent = t; $('goal').hidden = !t; };
+  if (scene === 'village' && !n) t = 'Rentre chez toi : toit rouge'; if (scene === 'maison' && !n) t = 'Approche du lit et appuie sur la main';
+  if (scene === 'donjon' && !n) t = 'Approche de la stèle et appuie sur la main';
+  but = t; };
 const proche = () => { // ce avec quoi le héros peut interagir ici
-  let best = null, bd = 24; const test = (x, y, f, r = 24) => { const d = Math.hypot(H.x - x, H.y - 4 - y); if (d < Math.min(bd, r)) { bd = d; best = { x, y, f }; } };
+  let best = null, bd = 24; const test = (x, y, f, r = 24, mot = 'Lire', icone = 'main') => { const d = Math.hypot(H.x - x, H.y - 4 - y); if (d < Math.min(bd, r)) { bd = d; best = { x, y, f, mot, icone }; } };
   if (scene === 'village') {
-    for (const h of habitants) test(h.x, h.y - 6, () => { regarde(h, H.x - h.x, H.y - h.y); h.t = 3; h.act = 'pause'; h.vx = h.vy = 0; const d = DEF[h.id]; parler([[d.nom + ', ' + d.metier.toLowerCase(), d.dit[h.n++ % d.dit.length]]]); });
+    for (const h of habitants) test(h.x, h.y - 6, () => { regarde(h, H.x - h.x, H.y - h.y); h.t = 3; h.act = 'pause'; h.vx = h.vy = 0; const d = DEF[h.id]; parler([[d.nom + ', ' + d.metier.toLowerCase(), d.dit[h.n++ % d.dit.length], d]]); }, 24, 'Parler', 'bulle');
     for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const c = map[y][x];
-      if (c === 'S') test(x * TS + 8, y * TS + 8, () => parler([['Arrêt de bus', 'Prochain départ pour la grande ville : dans 4 minutes.'], ['', 'Non merci.']]));
+      if (c === 'S') test(x * TS + 8, y * TS + 8, () => parler([['Arrêt de bus', 'Prochain départ pour la grande ville : dans 4 minutes.'], ['', 'Non merci.', PIX.HERO]]));
       if (c === 'M') test(x * TS + 8, y * TS + 8, () => parler([['Boîte aux lettres', '312 mails non lus. Heureusement, ici, on ne reçoit que des lettres.']]));
-      if (c === 'B') test(x * TS + 8, y * TS + 10, () => parler([['', 'Un banc, un lac. Rien à cocher sur aucune liste.']]), 20); }
+      if (c === 'B') test(x * TS + 8, y * TS + 10, () => parler([['', 'Un banc, un lac. Rien à cocher sur aucune liste.']]), 20, 'Regarder'); }
   }
-  if (scene === 'maison') { test(48, 56, lit, 34); test(120, 62, () => parler([['Ordinateur', 'Éteint. Il est très bien comme ça.']]), 24); }
-  if (scene === 'donjon') if (!foes.some(f => !f.dort && !f.mort && dist(f, H) < 70)) for (const o of objs) if (!o.fait) test(o.x, o.y - 6, () => ouvre(o));
+  if (scene === 'maison') { test(48, 56, lit, 34, 'Dormir'); test(120, 62, () => parler([['Ordinateur', 'Éteint. Il est très bien comme ça.']]), 24, 'Regarder'); }
+  if (scene === 'donjon') if (!foes.some(f => !f.dort && !f.mort && dist(f, H) < 70)) for (const o of objs) if (!o.fait) test(o.x, o.y - 6, () => ouvre(o), 24, o.k === 'stele' ? 'Réveiller' : 'Ouvrir');
   return best; };
 const presseA = () => { inp.tap = true; };
 
@@ -200,7 +209,7 @@ const genere = seed => { const r = mulberry(seed), ri = (a, b) => a + Math.floor
 const place = (q, e) => { for (let i = 0; i < 60; i++) { const x = (q.x + 1 + Math.random() * (q.w - 2)) * TS, y = (q.y + 1 + Math.random() * (q.h - 2)) * TS; if (libre(x, y, e.hw || 5) && !objs.some(o => Math.hypot(o.x - x, o.y - y) < 18)) { e.x = x; e.y = y; return e; } } e.x = q.cx * TS + 8; e.y = q.cy * TS + 8; return e; };
 const statsAllie = a => { const d = DEF[a.id], p = puissance(a.id), m = d.vie * (.6 + p * .4) * (1 + save.lvl * .03); a.hp = a.max ? a.hp / a.max * m : m; a.max = m; a.deg = d.deg * p; };
 const faitAllie = (id, x, y) => { const a = { id, x, y, dir: 'd', pas: 0, cd: rnd(0, 1), hw: 4, ko: 0, inv: 0 }; statsAllie(a); if (!libre(x, y, 4)) { a.x = H.x; a.y = H.y; } return a; };
-const faitEnnemi = (type, niv, extra = {}) => { const e = ENNEMIS[type], k = 1 + (niv - 1) * .32; return { type, niv, hp: e.vie * k, max: e.vie * k, deg: e.deg * (1 + (niv - 1) * .17), vit: e.vit * rnd(.9, 1.1), hw: 5, cd: rnd(.2, 1), wind: 0, coup: 0, bond: 0, cdFeu: 1.5, face: Math.random() < .5 ? 1 : -1, ang: 0, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: rnd(0, 6), ...extra }; };
+const faitEnnemi = (type, niv, extra = {}) => { const e = ENNEMIS[type], k = 1 + (niv - 1) * .32; return { type, niv, hp: e.vie * k, max: e.vie * k, deg: e.deg * (1 + (niv - 1) * .17), vit: e.vit * rnd(.9, 1.1), hw: 5, cd: rnd(.2, 1), wind: 0, coup: 0, bond: 0, cdFeu: 1.5, face: Math.random() < .5 ? 1 : -1, ang: 0, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: Math.random(), ...extra }; };
 const tireEnnemi = d => { const l = Object.entries(ENNEMIS).filter(([, e]) => e.poids && d >= e.des); let k = Math.random() * l.reduce((t, [, e]) => t + e.poids, 0); for (const [id, e] of l) { k -= e.poids; if (k <= 0) return id; } return l[0][0]; };
 const vaDonjon = seed => {
   scene = 'donjon'; const G = genere(seed ?? (Math.random() * 2 ** 31 | 0)); map = G.m; mw = G.w; mh = G.h; save.reves++;
@@ -217,12 +226,13 @@ const vaDonjon = seed => {
   const bk = 1 + save.victoires * 1.1; const b = { type: 'boss', boss: true, niv: base + 2, hp: BOSS.vie * bk, max: BOSS.vie * bk, deg: BOSS.deg * (1 + save.victoires * .4), vit: BOSS.vit, hw: 10, cd: 1.6, wind: 0, coup: 0, face: 1, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: 0, q: G.boss, x: G.boss.cx * TS + 8, y: G.boss.cy * TS, etat: 'marche' };
   foes.push(b); run.boss = b;
   save.equipe.forEach((id, i) => { const a = i / save.equipe.length * 6.28; allies.push(faitAllie(id, H.x + Math.cos(a) * 18, H.y + Math.sin(a) * 14)); });
-  dessineDonjon(); flot(); camera(true); objectif(); $('aLab').textContent = 'Frapper'; lacher(); sauver();
-  toast('Grèce antique', '#ffd84a'); if (Object.keys(save.defunts).length) toast('Trouve le Minotaure', '#fff'); };
-const dessineDonjon = () => { const B = run.G.boss; layer = PIX.mk(mw * TS, mh * TS, c => { for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const v = map[y][x], X = x * TS, Y = y * TS, n = (x * 7 + y * 13 + x * y) % 23;
-  if (v === 0) PIX.dtile[at(x, y + 1) ? 'face' : 'top'](c, X, Y); else if (v === 3) PIX.dtile.gate(c, X, Y); else PIX.dtile[x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.h ? 'arena' : 'floor'](c, X, Y, n, x, y); } }); };
+  dessineDonjon(); flot(); camera(true); objectif(); lacher(); sauver();
+  toast(Object.keys(save.defunts).length ? 'Grèce antique : trouve le Minotaure' : 'Grèce antique', '#ffd84a'); };
+let torches = []; // torches accrochées aux murs, pour le décor seulement
+const dessineDonjon = () => { layer = PIX.solDonjon(map, run.G.boss); torches = []; const face = (x, y) => at(x, y) === 0 && at(x, y + 1) > 0 && at(x, y - 1) === 0;
+  for (let y = 1; y < mh; y++) for (let x = 1; x < mw - 1; x++) if (face(x, y) && face(x - 1, y) && face(x + 1, y) && x % 5 === 2) torches.push([x * TS + 8, y * TS + 6]); };
 const ouvre = o => { if (foes.some(f => f.q === o.q && !f.mort)) { toast('Des ennemis la gardent encore'); return; } o.fait = true;
-  if (o.k === 'stele') { const id = o.id || tirage(); for (let i = 0; i < 14; i++) fx.push({ k: 'p', x: o.x, y: o.y - 8, vx: rnd(-40, 40), vy: rnd(-60, 0), t: .7, c: '#8ff3ee' }); gagneDefunt(id, o.x, o.y + 12); objectif(); if (o.id) toast('Il se bat à tes côtés. À toi de frapper avec A', '#fff', 4500); }
+  if (o.k === 'stele') { const id = o.id || tirage(); for (let i = 0; i < 14; i++) fx.push({ k: 'p', x: o.x, y: o.y - 8, vx: rnd(-40, 40), vy: rnd(-60, 0), t: .7, c: '#8ff3ee' }); gagneDefunt(id, o.x, o.y + 12); objectif(); if (o.id) toast('Il se bat à tes côtés. À toi de frapper avec la faux', '#fff', 4500); }
   else { SON.prend(); const l = 12 + (Math.random() * 10 | 0); lueurs(l); if (Math.random() < .75) gagneObjet(); else gagneDefunt(tirage(), o.x, o.y + 12); } };
 const lueurs = n => { save.lueurs += n; if (run) run.lueurs += n; };
 const gagneObjet = () => { const l = Object.keys(OBJETS).filter(k => !(k in save.objets)); if (!l.length) { lueurs(25); toast('+25 lueurs', '#ffd84a'); return; } const k = pick(l), o = OBJETS[k]; save.objets[k] = 0; const cur = save[o.type]; if (cur === 'baton' || cur === 'pyjama') { save[o.type] = k; const v = calc().vie; H.hp += Math.max(0, v - H.max); H.max = v; toast(`${o.nom} équipé : ${o.desc}`, '#ffd84a', 3800); } else toast(`${o.nom} trouvé, à équiper au garage`, '#ffd84a', 3800); sauver(); };
@@ -235,13 +245,13 @@ const pasDe = e => { const v = field[(e.x / TS | 0) + (e.y / TS | 0) * mw]; retu
 
 // ---------------- combat ----------------
 const fxTexte = (x, y, s, c) => fx.push({ k: 't', x: x - s.length * 2, y, vy: -16, t: .8, s: String(s), c });
-const blesse = (f, n, src, crit) => { if (f.mort || f.hp <= 0) return; if (f.boss && f.dort) return; const chant = allies.some(a => a.id === 'melitta' && !a.ko) && src !== H ? 1.2 : 1; n = n * chant * rnd(.88, 1.12); f.hp -= n; if (f.flash < -.22) f.flash = .07; f.dort = false; fxTexte(f.x + rnd(-4, 4), f.y - (f.boss ? 34 : 18), Math.max(1, Math.round(n)), src === H ? '#fff' : '#8ff3ee');
+const blesse = (f, n, src, crit) => { if (f.mort || f.hp <= 0) return; if (f.boss && f.dort) return; const chant = allies.some(a => a.id === 'melitta' && !a.ko) && src !== H ? 1.2 : 1; n = n * chant * rnd(.88, 1.12); f.hp -= n; if (f.flash < -.22) f.flash = .07; f.dort = false; fxTexte(f.x + rnd(-4, 4), f.y - (f.boss ? 46 : 24), Math.max(1, Math.round(n)), src === H ? '#fff' : '#8ff3ee');
   if (!f.boss) { const l = dist(f, src) || 1, k = src === H ? 130 : 35; f.kx = (f.x - src.x) / l * k; f.ky = (f.y - src.y) / l * k; } if (src === H) SON.touche(); if (f.hp <= 0) meurt(f); };
 const meurt = f => { f.mort = true; run.tues++; for (let i = 0; i < (f.boss ? 50 : 9); i++) fx.push({ k: 'p', x: f.x, y: f.y - 8, vx: rnd(-60, 60), vy: rnd(-80, 10), t: rnd(.4, f.boss ? 1.4 : .7), c: pick(f.boss ? ['#7b2d8e', '#17133a', '#fff'] : ENNEMIS[f.type].eclats) });
   gagneXp((f.boss ? BOSS.xp : ENNEMIS[f.type].xp) * (1 + (f.niv - 1) * .15));
   if (f.boss) return victoire(f);
   const k = Math.random(); if (k < .5) items.push({ k: 'lueur', x: f.x, y: f.y, n: 2 + f.niv }); else if (k < .66) items.push({ k: 'coeur', x: f.x, y: f.y }); if (f.type === 'cerbere') { items.push({ k: 'coeur', x: f.x - 6, y: f.y }); secousse = .3; } if (Math.random() < .07) items.push({ k: 'ame', x: f.x + 6, y: f.y, id: tirage() }); };
-const frappeCible = (c, n) => { if (c === H) { if (H.inv > 0 || H.dash > 0) return; H.hp -= n; H.inv = .55; secousse = .15; SON.aie(); fxTexte(H.x, H.y - 20, Math.round(n), '#ff9db8'); if (H.hp <= 0) tombe(); } else { if (c.ko || c.inv > 0) return; c.hp -= n; c.inv = .3; if (c.hp <= 0) { c.hp = 0; c.ko = 18; fx.push({ k: 'o', x: c.x, y: c.y - 6, r: 14, t: .3, c: '#8ff3ee' }); } } };
+const frappeCible = (c, n) => { if (c === H) { if (H.inv > 0 || H.dash > 0) return; H.hp -= n; H.inv = .55; secousse = .15; SON.aie(); fxTexte(H.x, H.y - 28, Math.round(n), '#ff9db8'); if (H.hp <= 0) tombe(); } else { if (c.ko || c.inv > 0) return; c.hp -= n; c.inv = .3; if (c.hp <= 0) { c.hp = 0; c.ko = 18; fx.push({ k: 'o', x: c.x, y: c.y - 6, r: 14, t: .3, c: '#8ff3ee' }); } } };
 const tombe = () => { if (run.fini) return; run.fini = true; H.hp = 0; fige = 1.1; setTimeout(() => bilan(false), 1000); };
 const victoire = b => { run.fini = true; run.gagne = true; for (const f of foes) if (!f.mort) { f.mort = true; } shots = []; for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) if (map[y][x] === 3) map[y][x] = 1; dessineDonjon(); secousse = .6; SON.fin(); save.victoires++; lueurs(60); gagneDefunt(tirage(true), b.x, b.y); if (Math.random() < .6) gagneObjet(); sauver(); setTimeout(() => bilan(true), 3600); };
 const allieKo = () => allies.filter(a => a.ko);
@@ -250,13 +260,17 @@ const sortFaux = () => { H.sens = -H.sens; H.faux = H.fauxD; SON.faux(); };
 const angleFaux = () => { const q = 1 - H.faux / H.fauxD, p = Math.min(1, q / .6), e = 1 - (1 - p) ** 2, sens = H.sens, amp = 1.95, a = Math.atan2(H.ay, H.ax); return { q, sens, debut: a - sens * amp, z: a + sens * amp * (2 * e - 1) }; };
 const majFaux = dt => { if (H.faux <= 0) return; H.faux -= dt; if (H.faux > 0) return; H.faux = .0001; const { z } = angleFaux(), r = calc().portee; H.faux = 0; for (let i = 0; i < 7; i++) fx.push({ k: 'p', x: H.x + Math.cos(z) * r * i / 6, y: H.y - 6 + Math.sin(z) * r * i / 6, vx: rnd(-12, 12), vy: rnd(-45, -20), t: rnd(.2, .45), c: pick(['#b9a7ff', '#dfe6ff', '#5b3fc4']) }); };
 const entaille = f => { const y = f.y - (f.boss ? 16 : 9); fx.push({ k: 'c', x: f.x, y, a: Math.atan2(H.ay, H.ax) + H.sens * .8, l: 17, t: .26, d: .26 }); for (let i = 0; i < 5; i++) fx.push({ k: 'p', x: f.x, y, vx: H.ax * 60 + rnd(-45, 45), vy: H.ay * 60 + rnd(-60, 20), t: rnd(.15, .35), c: pick(['#fff', '#b9a7ff']) }); };
-const majHeros = (dt, C) => { let [x, y] = axe(); const v = Math.hypot(x, y); if (H.cd > 0 && H.cd <= dt && scene === 'donjon') SON.pret(); H.cd -= dt; H.dcd -= dt; H.rcd -= dt; H.tampon -= dt; H.inv -= dt; H.swing -= dt; majFaux(dt); if (inp.tap) H.tampon = .3;
-  if (H.rite > 0) { H.rite -= dt; H.pas = 0; if (!H.riteFait && H.rite <= RITE - TOUCHE_SOL) { H.riteFait = true; reveil(C); } inp.b = inp.c = false; return; }
-  if (v > .1 && H.dash <= 0) { H.ax = x / v; H.ay = y / v; if (H.swing <= 0) regarde(H, x, y); H.pas += dt * 8; } else if (H.dash <= 0) H.pas = 0;
-  if (scene === 'donjon') { if (inp.b && H.dcd <= 0) { H.dash = .2; H.dcd = LATENCE.esquive; SON.esq(); }
+// L'esquive : il plonge (DASH secondes), laisse des silhouettes derrière lui, puis freine en glissant s'il ne repart pas.
+const DASH = .2, poseDash = () => H.dash > DASH * .7 ? 'd0' : 'd1';
+const nuage = (n, force) => { const c = Math.atan2(-H.ay, -H.ax); for (let i = 0; i < n; i++) { const a = c + rnd(-1, 1), q = rnd(.2, 1) * force, t = rnd(.25, .5); fx.push({ k: 'f', x: H.x + rnd(-3, 3), y: H.y - 1, vx: Math.cos(a) * q, vy: Math.sin(a) * q * .6 - 8, t, d: t, r: rnd(2, 4) }); } };
+const majHeros = (dt, C) => { let [x, y] = axe(); const v = Math.hypot(x, y); if (H.cd > 0 && H.cd <= dt && scene === 'donjon') SON.pret(); H.cd -= dt; H.dcd -= dt; H.rcd -= dt; H.tampon -= dt; H.inv -= dt; H.swing -= dt; H.glisse -= dt; majFaux(dt); if (inp.tap) H.tampon = .3;
+  if (H.rite > 0) { H.rite -= dt; if (!H.riteFait && H.rite <= RITE - TOUCHE_SOL) { H.riteFait = true; reveil(C); } inp.b = inp.c = false; return; }
+  if (v > .1 && H.dash <= 0) { H.ax = x / v; H.ay = y / v; if (H.swing <= 0) regarde(H, x, y); }
+  if (scene === 'donjon') { if (inp.b && H.dcd <= 0) { H.dash = DASH; H.trace = 0; H.dcd = LATENCE.esquive; regarde(H, H.ax, H.ay); nuage(10, 60); for (let i = -2; i < 3; i++) fx.push({ k: 'z', x: H.x - H.ay * i * 5 - H.ax * rnd(14, 28), y: H.y - 10 + H.ax * i * 5 - H.ay * rnd(14, 28), dx: H.ax, dy: H.ay, l: rnd(16, 28), t: .26, d: .26 }); SON.esq(); }
     if (inp.c && H.rcd <= 0 && H.dash <= 0) { H.rcd = LATENCE.reveil; H.rite = RITE; H.riteFait = false; H.faux = 0; SON.appel(); } }
   inp.b = inp.c = false;
-  if (H.dash > 0) { H.dash -= dt; bouge(H, H.ax * 210 * dt, H.ay * 210 * dt); if (Math.random() < .6) fx.push({ k: 'p', x: H.x, y: H.y - 4, vx: 0, vy: -6, t: .3, c: '#b9a7ff' }); } else { const s = C.vit * (H.swing > 0 ? .55 : 1) * dt; bouge(H, x * s, y * s); }
+  if (H.dash > 0) { H.dash -= dt; bouge(H, H.ax * 210 * dt, H.ay * 210 * dt); H.trace -= dt; if (H.trace <= 0) { H.trace = .06; fx.push({ k: 'd', x: H.x, y: H.y, dir: H.dir, fr: poseDash(), t: .3, d: .3 }); }
+    if (H.dash <= 0) { H.glisse = v > .1 ? 0 : .14; nuage(5, 30); } } else { const s = C.vit * (H.swing > 0 ? .55 : 1) * dt; bouge(H, x * s, y * s); }
   if (scene === 'donjon' && H.tampon > 0 && H.cd <= 0 && H.dash <= 0 && H.rite <= 0 && !cibleA) { H.tampon = 0; H.cd = LATENCE.attaque; H.swing = .3; let t = null, bd = C.portee + 14; for (const f of foes) if (!f.mort) { const d = dist(f, H) - (f.boss ? 8 : 0); if (d < bd) { bd = d; t = f; } }
     if (t) { const l = dist(t, H) || 1; H.ax = (t.x - H.x) / l; H.ay = (t.y - H.y) / l; } regarde(H, H.ax, H.ay); sortFaux(); let touche = 0; for (const f of foes) if (!f.mort) { const dx = f.x - H.x, dy = f.y - H.y, l = Math.hypot(dx, dy) || 1; if (l - (f.boss ? 10 : 0) < C.portee && (l < 10 || (dx * H.ax + dy * H.ay) / l > -.35)) { touche++; entaille(f); blesse(f, C.deg, H); } }
     if (touche) { gel = .07; secousse = Math.max(secousse, .1); } } };
@@ -279,7 +293,7 @@ const majAllies = (dt) => { allies.forEach((a, i) => { a.inv -= dt; a.anim = (a.
       if (role === 'fleche' || role === 'fronde' || role === 'chant') tir(a, t, 150, a.deg, { fleche: '#fff', fronde: '#8a5a3c', chant: '#ff9dbd' }[role], false, role === 'fronde');
       if (role === 'eclair') { let from = a, c = t; const vus = new Set(); for (let n = 0; n < 3 && c; n++) { vus.add(c); fx.push({ k: 'l', x: from.x, y: from.y - 10, x2: c.x, y2: c.y - 8, t: .16, c: '#ffe88a' }); blesse(c, a.deg * (1 - n * .25), a); from = c; c = null; let b2 = 50; for (const f of foes) if (!f.mort && !vus.has(f) && !(f.boss && f.dort) && dist(f, from) < b2) { b2 = dist(f, from); c = f; } } } } }
   else { const ang = i / Math.max(1, allies.length) * 6.28 + .5, gx = H.x + Math.cos(ang) * 21, gy = H.y + Math.sin(ang) * 17, l = Math.hypot(gx - a.x, gy - a.y); if (hd > 44) [mx, my] = vue(a, H) ? [(H.x - a.x) / hd, (H.y - a.y) / hd] : versHeros(a); else if (l > 5) { mx = (gx - a.x) / l * .8; my = (gy - a.y) / l * .8; } if (mx || my) regarde(a, mx, my); }
-  if (mx || my) { a.pas += dt * 8; const k = hd > 60 ? 1.35 : 1; bouge(a, mx * v * k * dt, my * v * k * dt); } else a.pas = 0; });
+  if (mx || my) { const k = hd > 60 ? 1.35 : 1; bouge(a, mx * v * k * dt, my * v * k * dt); } });
   for (let i = 0; i < allies.length; i++) for (let j = i + 1; j < allies.length; j++) { const a = allies[i], b = allies[j]; if (!a.ko && !b.ko) ecarte(a, b, 10); } };
 const ecarte = (a, b, r) => { const d = dist(a, b); if (d < r) { const x = d ? (a.x - b.x) / d : rnd(-1, 1), y = d ? (a.y - b.y) / d : rnd(-1, 1), k = (r - d) * .25; bouge(a, x * k, y * k); bouge(b, -x * k, -y * k); } };
 const tir = (a, t, v, deg, c, mal, lent) => { const l = dist(a, t) || 1; shots.push({ x: a.x, y: a.y - 6, vx: (t.x - a.x) / l * v, vy: (t.y - a.y) / l * v, deg, c, mal, lent, t: 1.6, src: a }); };
@@ -309,79 +323,108 @@ const majEnnemis = dt => { for (const f of foes) { if (f.mort) continue; f.flash
   if (f.coup > 0) continue; // il finit son geste
   const t = cibleDe(f), d = dist(f, t), v = f.vit * (f.lent > 0 ? .45 : 1);
   const vis = vue(f, t); if (E.feu && f.cdFeu <= 0 && vis && d > 30 && d < 92) { prepare(f, t, .6, 'feu'); continue; }
-  if (d < E.portee && vis) { if (f.cd <= 0) prepare(f, t, E.prep, E.att); else if (d > 1) f.face = t.x < f.x ? -1 : 1; } else { const [x, y] = vis ? [(t.x - f.x) / d, (t.y - f.y) / d] : versHeros(f); f.pas += dt * 6; if (Math.abs(x) > .2) f.face = x < 0 ? -1 : 1; bouge(f, x * v * dt, y * v * dt); } }
+  if (d < E.portee && vis) { if (f.cd <= 0) prepare(f, t, E.prep, E.att); else if (d > 1) f.face = t.x < f.x ? -1 : 1; } else { const [x, y] = vis ? [(t.x - f.x) / d, (t.y - f.y) / d] : versHeros(f); if (Math.abs(x) > .2) f.face = x < 0 ? -1 : 1; bouge(f, x * v * dt, y * v * dt); } }
   const v = foes.filter(f => !f.mort && !f.dort && !f.boss); for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) ecarte(v[i], v[j], 12); };
 const dansArene = (e, m = 0) => { const q = run.G.boss, x = e.x / TS, y = e.y / TS; return x > q.x + m && x < q.x + q.w - m && y > q.y + m && y < q.y + q.h - m; };
 const majBoss = (f, dt) => { const q = run.G.boss;
   if (f.dort) { if (dansArene(H, .7)) { f.dort = false; for (let y = q.y - 1; y <= q.y + q.h; y++) for (let x = q.x - 1; x <= q.x + q.w; x++) if ((x < q.x || y < q.y || x === q.x + q.w || y === q.y + q.h) && at(x, y) === 1) map[y][x] = 3; dessineDonjon(); flot(); for (const a of allies) if (!dansArene(a)) { a.x = H.x; a.y = H.y; } for (const o of foes) if (!o.boss && dansArene(o)) o.mort = true; secousse = .4; SON.aie(); toast('Le Minotaure', '#e5484d'); } return; }
   const rage = f.hp < f.max * .5; if (rage && !f.rage) { f.rage = true; toast('Il s\'énerve !', '#e5484d'); secousse = .3; for (let i = 0; i < 3; i++) { const o = faitEnnemi('spartoi', f.niv, { q, dort: false }); place(q, o); foes.push(o); fx.push({ k: 'o', x: o.x, y: o.y, r: 14, t: .3, c: '#7b2d8e' }); } }
   const t = cibleDe(f), d = dist(f, t) || 1, v = f.vit * (rage ? 1.3 : 1) * (f.lent > 0 ? .75 : 1);
-  if (f.etat === 'marche') { f.pas += dt * 5; if (Math.abs(t.x - f.x) > 6) f.face = t.x < f.x ? -1 : 1; if (d > 20) bouge(f, (t.x - f.x) / d * v * dt, (t.y - f.y) / d * v * dt); if (f.cd <= 0) { if (d > 42 || Math.random() < .35) { f.etat = 'vise'; f.wind = f.wind0 = rage ? .55 : .75; const u = Math.random() < .5 ? H : t, l = dist(f, u) || 1; f.vx = (u.x - f.x) / l; f.vy = (u.y - f.y) / l; f.face = f.vx < 0 ? -1 : 1; } else { f.etat = 'leve'; f.wind = f.wind0 = rage ? .6 : .8; } } }
-  else if (f.etat === 'vise') { f.wind -= dt; f.pas += dt * 9; if (Math.random() < .35) fx.push({ k: 'p', x: f.x - f.vx * 8, y: f.y, vx: -f.vx * 50 + rnd(-15, 15), vy: rnd(-40, -10), t: .35, c: pick(['#c9785a', '#fff6dd']) }); if (Math.random() < .15) fx.push({ k: 'p', x: f.x + pick([-4, 4]), y: f.y - 14, vx: rnd(-30, 30), vy: -12, t: .3, c: '#fff' }); if (f.wind <= 0) { f.etat = 'charge'; f.wind = .75; f.touche = new Set(); } }
-  else if (f.etat === 'charge') { f.wind -= dt; f.pas += dt * 14; const ox = f.x, oy = f.y; f.trace = (f.trace || 0) - dt; if (f.trace <= 0) { f.trace = .06; fx.unshift({ k: 'b', x: f.x, y: f.y, t: .22, d: .22, fr: Math.floor(f.pas) % 2, rage }); } eclats(f.x, f.y, 1, ['#c9785a', '#fff6dd']); bouge(f, f.vx * 165 * dt, f.vy * 165 * dt); for (const c of [H, ...allies]) if (!f.touche.has(c) && dist(c, f) < 18) { f.touche.add(c); fx.push({ k: 'e', x: c.x, y: c.y - 8, t: .22, d: .22, c: '#ffd84a' }); frappeCible(c, f.deg); } if (f.wind <= 0 || Math.hypot(f.x - ox, f.y - oy) < 165 * dt * .3) { f.etat = 'souffle'; f.wind = 1; f.sonne = true; secousse = .2; eclats(f.x + f.vx * 12, f.y + f.vy * 12, 12, ['#cbbde0', '#fff6dd'], 70); SON.sol(); } }
+  if (f.etat === 'marche') { if (Math.abs(t.x - f.x) > 6) f.face = t.x < f.x ? -1 : 1; if (d > 20) bouge(f, (t.x - f.x) / d * v * dt, (t.y - f.y) / d * v * dt); if (f.cd <= 0) { if (d > 42 || Math.random() < .35) { f.etat = 'vise'; f.wind = f.wind0 = rage ? .55 : .75; const u = Math.random() < .5 ? H : t, l = dist(f, u) || 1; f.vx = (u.x - f.x) / l; f.vy = (u.y - f.y) / l; f.face = f.vx < 0 ? -1 : 1; } else { f.etat = 'leve'; f.wind = f.wind0 = rage ? .6 : .8; } } }
+  else if (f.etat === 'vise') { f.wind -= dt; f.pas = (f.pas + dt * 1.8) % 1; f.bouge = true; if (Math.random() < .35) fx.push({ k: 'p', x: f.x - f.vx * 8, y: f.y, vx: -f.vx * 50 + rnd(-15, 15), vy: rnd(-40, -10), t: .35, c: pick(['#c9785a', '#fff6dd']) }); if (Math.random() < .15) fx.push({ k: 'p', x: f.x + pick([-4, 4]), y: f.y - 14, vx: rnd(-30, 30), vy: -12, t: .3, c: '#fff' }); if (f.wind <= 0) { f.etat = 'charge'; f.wind = .75; f.touche = new Set(); } }
+  else if (f.etat === 'charge') { f.wind -= dt; const ox = f.x, oy = f.y; f.trace = (f.trace || 0) - dt; if (f.trace <= 0) { f.trace = .06; fx.unshift({ k: 'b', x: f.x, y: f.y, t: .22, d: .22, fr: image(f), rage }); } eclats(f.x, f.y, 1, ['#c9785a', '#fff6dd']); bouge(f, f.vx * 165 * dt, f.vy * 165 * dt); for (const c of [H, ...allies]) if (!f.touche.has(c) && dist(c, f) < 18) { f.touche.add(c); fx.push({ k: 'e', x: c.x, y: c.y - 8, t: .22, d: .22, c: '#ffd84a' }); frappeCible(c, f.deg); } if (f.wind <= 0 || Math.hypot(f.x - ox, f.y - oy) < 165 * dt * .3) { f.etat = 'souffle'; f.wind = 1; f.sonne = true; secousse = .2; eclats(f.x + f.vx * 12, f.y + f.vy * 12, 12, ['#cbbde0', '#fff6dd'], 70); SON.sol(); } }
   else if (f.etat === 'leve') { f.wind -= dt; if (f.wind <= 0) { secousse = .25; SON.aie(); SON.sol(); f.coup = COUP; f.sonne = false; eclats(f.x + f.face * 24, f.y, 18, ['#c9785a', '#e9dcc4', '#e5484d'], 80); fx.push({ k: 'x', x: f.x + f.face * 24, y: f.y + 2, t: .9, d: .9 }); fx.push({ k: 'o', x: f.x, y: f.y, r: 40, t: .3, c: '#e5484d' }); for (const c of [H, ...allies]) if (dist(c, f) < 40) frappeCible(c, f.deg * 1.2); f.etat = 'souffle'; f.wind = .8; } }
   else { f.wind -= dt; if (f.wind <= 0) { f.etat = 'marche'; f.cd = rage ? .9 : 1.5; } } };
 const majReste = dt => { for (const s of shots) { s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt; if (solide(s.x / TS | 0, (s.y + 4) / TS | 0)) s.t = 0; if (s.t <= 0) continue; if (s.mal) { for (const c of [H, ...allies]) if (!c.ko && Math.hypot(c.x - s.x, c.y - 6 - s.y) < 8) { if (c === H && H.dash > 0) continue; frappeCible(c, s.deg); s.t = 0; break; } } else for (const f of foes) if (!f.mort && !(f.boss && f.dort) && Math.hypot(f.x - s.x, f.y - (f.boss ? 14 : 7) - s.y) < (f.boss ? 17 : 9)) { if (s.lent) f.lent = 1.6; blesse(f, s.deg, s.src); s.t = 0; break; } }
   shots = shots.filter(s => s.t > 0);
-  for (const i of items) { const d = dist(i, H); if (d < 34) { i.x += (H.x - i.x) * 6 * dt; i.y += (H.y - i.y) * 6 * dt; } if (d < 11) { i.pris = true; if (i.k === 'lueur') { lueurs(i.n); SON.prend(); fxTexte(H.x, H.y - 22, '+' + i.n, '#ffd84a'); } if (i.k === 'coeur') { const n = H.max * .15; H.hp = Math.min(H.max, H.hp + n); SON.prend(); fxTexte(H.x, H.y - 22, '+' + Math.round(n), '#7dffa0'); } if (i.k === 'ame') gagneDefunt(i.id, i.x, i.y); } }
+  for (const i of items) { const d = dist(i, H); if (d < 34) { i.x += (H.x - i.x) * 6 * dt; i.y += (H.y - i.y) * 6 * dt; } if (d < 11) { i.pris = true; if (i.k === 'lueur') { lueurs(i.n); SON.prend(); fxTexte(H.x, H.y - 30, '+' + i.n, '#ffd84a'); } if (i.k === 'coeur') { const n = H.max * .15; H.hp = Math.min(H.max, H.hp + n); SON.prend(); fxTexte(H.x, H.y - 30, '+' + Math.round(n), '#7dffa0'); } if (i.k === 'ame') gagneDefunt(i.id, i.x, i.y); } }
   items = items.filter(i => !i.pris); foes = foes.filter(f => !f.mort); };
-const majFx = dt => { for (const f of fx) { f.t -= dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 120 * dt; } if (f.k === 't') f.y += f.vy * dt; } fx = fx.filter(f => f.t > 0); };
-const majHabitants = dt => { for (const h of habitants) { h.t -= dt; if (h.t <= 0) { if (h.act === 'pause' || Math.random() < .3) { h.act = 'marche'; const l = Math.hypot(h.hx - h.x, h.hy - h.y), a = l > 40 ? Math.atan2(h.hy - h.y, h.hx - h.x) : Math.random() * 6.28; h.vx = Math.cos(a) * 18; h.vy = Math.sin(a) * 18; h.t = rnd(.8, 2); } else { h.act = Math.random() < .3 ? 'dodo' : 'pause'; h.vx = h.vy = 0; h.t = rnd(2, 6); h.pas = 0; } }
-  if (h.act === 'marche') { regarde(h, h.vx, h.vy); h.pas += dt * 5; const nx = h.x + h.vx * dt * 6, ny = h.y + h.vy * dt * 6; if (at(nx / TS | 0, ny / TS | 0) === 'D' || Math.hypot(H.x - nx, H.y - ny) < 12 || !bouge(h, h.vx * dt, h.vy * dt)) { h.t = 0; h.act = 'x'; } } } };
+const majFx = dt => { for (const f of fx) { f.t -= dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 120 * dt; } if (f.k === 't') f.y += f.vy * dt; if (f.k === 'f') { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 1 - 4 * dt; f.vy *= 1 - 4 * dt; } } fx = fx.filter(f => f.t > 0); };
+const majHabitants = dt => { for (const h of habitants) { h.t -= dt; if (h.t <= 0) { if (h.act === 'pause' || Math.random() < .3) { h.act = 'marche'; const l = Math.hypot(h.hx - h.x, h.hy - h.y), a = l > 40 ? Math.atan2(h.hy - h.y, h.hx - h.x) : Math.random() * 6.28; h.vx = Math.cos(a) * 18; h.vy = Math.sin(a) * 18; h.t = rnd(.8, 2); } else { h.act = Math.random() < .3 ? 'dodo' : 'pause'; h.vx = h.vy = 0; h.t = rnd(2, 6); } }
+  if (h.act === 'marche') { regarde(h, h.vx, h.vy); const nx = h.x + h.vx * dt * 6, ny = h.y + h.vy * dt * 6; if (at(nx / TS | 0, ny / TS | 0) === 'D' || Math.hypot(H.x - nx, H.y - ny) < 12 || !bouge(h, h.vx * dt, h.vy * dt)) { h.t = 0; h.act = 'x'; } } } };
 
 // ---------------- boucle ----------------
 let cibleA = null, sortie = 0;
-const camera = (net) => { const x = clamp(H.x - W / 2, 0, Math.max(0, mw * TS - W)), y = clamp(H.y - HH / 2 - 4, 0, Math.max(0, mh * TS - HH)); cam.x = net ? x : cam.x + (x - cam.x) * .2; cam.y = net ? y : cam.y + (y - cam.y) * .2; };
+// La carte se centre si elle est plus petite que la vue ; sinon la vue peut dépasser un peu, pour que rien ne reste caché sous les boutons.
+const borne = (v, carte, vue, m0 = 0, m1 = 0) => carte + m0 + m1 <= vue ? (carte - vue + m1 - m0) / 2 : clamp(v, -m0, carte - vue + m1);
+const camera = (net, dt = 0) => { const x = borne(H.x - W / 2, mw * TS, W), y = borne(H.y - 8 - (MARGE[0] + HH - MARGE[1]) / 2, mh * TS, HH, ...MARGE); const s = net ? 1 : 1 - Math.exp(-13 * dt); cam.x += (x - cam.x) * s; cam.y += (y - cam.y) * s; };
 const porte = () => { const c = at(H.x / TS | 0, (H.y - 3) / TS | 0); if (c !== 'D') { sortie = 0; return; } if (sortie) return; sortie = 1;
   if (scene === 'maison') { const m = MAISONS[0]; vaVillage(m.x * TS + 24, (m.y + 3) * TS + 8); H.dir = 'd'; sauver(); return; }
   const m = MAISONS.find(q => q.x === (H.x / TS | 0) - 1); if (!m) return; H.y = (m.y + 3) * TS + 8; H.dir = 'd'; lacher(); if (m.id === 'chezmoi') vaMaison(); else ({ defunts: pDefunts, salle: pSalle, garage: pGarage })[m.id](); };
-const maj = dt => { time += dt; secousse -= dt; if (scene === 'title') { cam.x = (Math.sin(time * .12) * .5 + .5) * (mw * TS - W); cam.y = 24; majHabitants(dt); return; }
+const maj = dt => { time += dt; secousse -= dt; if (scene === 'title') { cam.x = borne((Math.sin(time * .12) * .5 + .5) * (mw * TS - W), mw * TS, W); cam.y = borne(24, mh * TS, HH); majHabitants(dt); animer(dt); return; }
   if (gel > 0) { gel -= dt; return; } // arrêt très bref quand la faux touche : le coup a du poids
   if (fige > 0) { fige -= dt; majFx(dt); return; }
-  cibleA = proche(); if (talk) { if (inp.tap) suite(); inp.tap = inp.b = inp.c = false; majHabitants(dt); return; }
+  cibleA = proche(); if (talk) { if (inp.tap) suite(); inp.tap = inp.b = inp.c = false; majHabitants(dt); animer(dt); return; }
   const C = calc(); if (inp.tap && cibleA) { inp.tap = false; cibleA.f(); if (panelOpen() || talk) return; cibleA = null; H.cd = Math.max(H.cd, .3); }
   majHeros(dt, C); inp.tap = false;
   if (scene === 'donjon') { if ((fT -= dt) < 0) { fT = .2; flot(); const x = H.x / TS | 0, y = H.y / TS | 0; for (let j = -5; j < 6; j++) for (let i = -5; i < 6; i++) if (at(x + i, y + j) !== null) run.vu[x + i + (y + j) * mw] = 1; }
     if (!run.fini || run.gagne) { majAllies(dt); majEnnemis(dt); majReste(dt); } }
   else { porte(); if (scene === 'village') majHabitants(dt); }
-  majFx(dt); camera(); };
+  majFx(dt); animer(dt); camera(false, dt); };
 // Recharge affichée sur les boutons : un voile qui se retire et les secondes restantes.
 const recharge = () => { const d = scene === 'donjon'; for (const [id, r, t] of [['bA', cibleA ? 0 : H.cd, LATENCE.attaque], ['bB', H.dcd, LATENCE.esquive], ['bC', H.rcd, LATENCE.reveil]]) { const b = $(id), v = d && r > 0 ? r : 0, p = String(Math.ceil(v / t * 60)); if (b.dataset.p === p) continue; if (p === '0' && b.dataset.p) { b.classList.remove('pret'); void b.offsetWidth; b.classList.toggle('pret', d); } b.dataset.p = p; b.style.setProperty('--p', p / 60); b.classList.toggle('attend', v > 0); b.querySelector('i').textContent = v > 0 ? Math.ceil(v) : ''; }
-  if (d) { const l = cibleA ? 'Ouvrir' : 'Frapper'; if ($('aLab').textContent !== l) $('aLab').textContent = l; } };
+  // Le bouton d'action change de dessin et de couleur : faux en donjon, bulle pour parler, main pour ramasser ou utiliser.
+  const ic = iconeA(), b = $('bA'); if (b.dataset.i !== ic) { b.dataset.i = ic; dessineIcone(b.querySelector('canvas'), ic); }
+  const mot = talk ? 'Suite' : cibleA ? cibleA.mot : d ? 'Frapper' : 'Parler'; if (b.dataset.mot !== mot) { b.dataset.mot = mot; b.setAttribute('aria-label', mot); }
+  b.classList.toggle('vide', !d && !cibleA && !talk); $('bB').classList.toggle('vide', !d); $('bC').classList.toggle('vide', !d); };
+const iconeA = () => talk ? 'bulle' : cibleA ? cibleA.icone : scene === 'donjon' ? 'faux' : 'bulle';
+const dessineIcone = (c, n) => { const im = PIX.icone(n); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); };
+dessineIcone($('bB').querySelector('canvas'), 'chaussure'); dessineIcone($('bC').querySelector('canvas'), 'rite');
+// ---------------- bandeau sous l'écran : niveau, lueurs, équipe ----------------
+const ecris = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+const remplit = (el, v) => { const p = Math.round(clamp(v, 0, 1) * 100) + '%'; if (el.dataset.v !== p) { el.dataset.v = p; el.style.setProperty('--v', p); } };
+let cases = null;
+const bandeau = () => { const jeu = scene !== 'title', d = scene === 'donjon'; $('shell').classList.toggle('accueil', !jeu); if (!jeu) return;
+  ecris($('niv'), 'Niv. ' + save.lvl); remplit($('xp'), save.xp / xpHero()); ecris($('bourse'), String(save.lueurs)); ecris($('pts'), '+' + save.pts); $('pts').hidden = !save.pts;
+  ecris($('pv'), scene === 'donjon' ? Math.max(0, Math.ceil(H.hp)) + ' / ' + Math.round(H.max) : ''); $('vie').hidden = !d; remplit($('vie').querySelector('.jauge'), H.hp / H.max);
+  const cle = save.equipe.join(); if (cle !== cases) { cases = cle;
+    $('equipe').innerHTML = save.equipe.map(id => `<div style="--c:${RARETES[DEF[id].rarete].c}" title="${DEF[id].nom}"><canvas width="24" height="22"></canvas><u></u><i class="jauge"></i></div>`).join('');
+    save.equipe.forEach((id, i) => $('equipe').children[i].querySelector('canvas').getContext('2d').drawImage(PIX.vignette(DEF[id]), 0, 0)); }
+  save.equipe.forEach((id, i) => { const c = $('equipe').children[i], a = d && allies.find(z => z.id === id), v = a ? a.hp / a.max : 1; remplit(c.lastChild, v); c.classList.toggle('ko', !!(a && a.ko)); c.classList.toggle('bas', !!a && !a.ko && v < .3); ecris(c.querySelector('u'), a && a.ko ? String(Math.ceil(a.ko)) : ''); });
+  $('shell').classList.toggle('danger', d && H.hp > 0 && H.hp < H.max * .3);
+  let t = but; if (!t && scene === 'village') { const m = MAISONS.find(m => Math.hypot(m.x * TS + 24 - H.x, (m.y + 3) * TS - H.y) < 40); if (m) t = `${m.nom} : ${m.aide}`; }
+  ecris($('goal'), t); $('goal').hidden = !t || !!talk;
+  const b = run && run.boss, vu = d && b && !b.dort && b.hp > 0; $('boss').hidden = !vu; if (vu) remplit($('boss').querySelector('.jauge'), b.hp / b.max); $('carte').hidden = !d; };
 
-const ombre = (x, y, w = 10) => { R(g, x - w / 2, y - 1, w, 3, '#17133a44'); };
-const perso = (d, e, dir, aura) => { const fr = e.pas ? (Math.floor(e.pas) % 2) + 1 : 0; const im = PIX.person(d, d.cle || d.id, dir, fr, aura); ombre(e.x, e.y); let ox = 0, oy = 0; if (e.anim > 0) { ox = dir === 'r' ? 2 : dir === 'l' ? -2 : 0; oy = dir === 'd' ? 2 : dir === 'u' ? -2 : 0; } g.drawImage(im, Math.round(e.x) - 10 + ox, Math.round(e.y) - 19 + oy); return im; };
-const dessineFaux = () => { const { q, sens, debut, z } = angleFaux(), bout = calc().portee + 2, x0 = H.x, y0 = H.y - 7, large = 13, reste = q > .6 ? (q - .6) / .4 : 0, total = Math.abs(z - debut), n = Math.max(1, total * bout / 1.6 | 0);
+const ombre = (x, y, w = 10) => PIX.ombreSol(g, x, y, w / 2 + 2, w > 16 ? 5 : 3);
+const texte = (s, x, y, c) => { for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) txt(g, s, x + i, y + j, '#1c1038'); txt(g, s, x, y, c); };
+const barre = (x, y, w, v, c, clair) => { x = Math.round(x - w / 2); y = Math.round(y); R(g, x - 1, y - 1, w + 2, 4, '#1c1038'); R(g, x, y, w, 2, '#5a4a78'); const n = Math.ceil(w * clamp(v, 0, 1)); R(g, x, y, n, 2, c); R(g, x, y, n, 1, clair); };
+const perso = (d, e, dir, aura, blanc) => { const n = image(e), fr = e.dash > 0 ? poseDash() : e.glisse > 0 ? 'g0' : n < 0 ? 'r' + (n + 2) : (e.court ? 'c' : 'm') + n, cle = d.cle || d.id, im = PIX.person(d, cle, dir, fr, aura); ombre(e.x, e.y); let ox = 0, oy = 0; if (e.anim > 0) { ox = dir === 'r' ? 2 : dir === 'l' ? -2 : 0; oy = dir === 'd' ? 2 : dir === 'u' ? -2 : 0; }
+  const x = Math.round(e.x) - PIX.PX + ox, y = Math.round(e.y) - PIX.PY + 1 + oy; g.drawImage(im, x, y); if (blanc) { g.globalAlpha = .5; g.drawImage(PIX.white(im, 'touche' + cle + dir + fr + !!aura), x, y); g.globalAlpha = 1; } };
+const dessineFaux = () => { const { q, sens, debut, z } = angleFaux(), bout = calc().portee + 2, x0 = H.x, y0 = H.y - 9, large = 13, reste = q > .6 ? (q - .6) / .4 : 0, total = Math.abs(z - debut), n = Math.max(1, total * bout / 1.6 | 0);
   for (let i = 0; i <= n; i++) { const p = i / n; if (p < reste) continue; const a = debut + sens * total * p, e = large * p * (1 - reste * .6); // la traînée s'épaissit vers la lame
     for (let r = 0; r < e; r += 1.5) R(g, x0 + Math.cos(a) * (bout - r), y0 + Math.sin(a) * (bout - r), 2, 2, r < 2 ? '#fff' : r < e * .55 ? '#b9a7ff' : '#5b3fc4'); }
-  if (q > .88) return; const d = bout - 27, im = PIX.faux(z, sens < 0), x = Math.round(x0 + Math.cos(z) * d) - 36, y = Math.round(y0 + Math.sin(z) * d) - 36;
+  if (q > .88) return; const d = bout - 32, im = PIX.faux(z, sens < 0), x = Math.round(x0 + Math.cos(z) * d) - PIX.RT / 2, y = Math.round(y0 + Math.sin(z) * d) - PIX.RT / 2;
   g.drawImage(q < .1 || q > .76 ? PIX.white(im, 'faux' + Math.round(z / 6.2832 * 48) + sens, '#b9a7ff') : im, x, y); };
 const lisere = (im, cle, c, x, y) => { const b = PIX.white(im, cle, c); for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(b, x + i, y + j); };
 const dessineEnnemi = f => { const E = ENNEMIS[f.type], prep = f.wind > 0 ? 1 - f.wind / f.wind0 : 0, coup = f.coup > 0 || f.bond > 0;
-  const pose = coup ? 3 : prep ? 2 : E.vole ? Math.floor(time * 7 + f.ang) % 2 : Math.floor(f.pas) % 2, flip = f.face < 0, im = PIX.enemy(f.type, pose, flip), cle = f.type + pose + flip;
+  const pose = coup ? 3 : prep ? 2 : 0, n = pose ? -1 : E.vole ? Math.floor((time * 2.1 + (f.rythme ||= Math.random())) * 8) % 8 : image(f), flip = f.face < 0, im = PIX.enemy(f.type, pose, flip, n), cle = f.type + pose + flip + n;
   let k = prep ? -3 * prep : coup && !(f.bond > 0) && !E.tir ? 5 * Math.max(0, f.coup / COUP) : coup && E.tir ? -2 * Math.max(0, f.coup / COUP) : 0, h = 0;
-  if (E.vole) h = 6 + Math.sin(time * 5 + f.pas) * 1.5 + prep * 5 - (f.bond > 0 ? 6 : 0); else if (f.bond > 0) h = Math.sin(f.bond / .24 * 3.14) * 5; else if (!prep && !coup && !f.dort && pose) h = 1;
-  const x = Math.round(f.x + Math.cos(f.ang) * k + (prep > .5 ? (time * 30 | 0) % 2 : 0)) - 18, y = Math.round(f.y + Math.sin(f.ang) * k - h) - 32;
-  ombre(f.x, f.y, E.gros ? 18 : 10); if (prep && (time * 12 | 0) % 2) lisere(im, cle, '#ff3b3b', x, y);
+  if (E.vole) h = 6 + Math.sin(time * 5 + f.rythme * 6) * 1.5 + prep * 5 - (f.bond > 0 ? 6 : 0); else if (f.bond > 0) h = Math.sin(f.bond / .24 * 3.14) * 5;
+  const x = Math.round(f.x + Math.cos(f.ang) * k + (prep > .5 ? (time * 30 | 0) % 2 : 0)) - PIX.EX, y = Math.round(f.y + Math.sin(f.ang) * k - h) - PIX.EY;
+  ombre(f.x, f.y, E.gros ? 24 : 14); if (prep && (time * 12 | 0) % 2) lisere(im, cle, '#ff3b3b', x, y);
   g.globalAlpha = f.dort ? .85 : 1; g.drawImage(f.flash > 0 ? PIX.white(im, cle) : im, x, y); g.globalAlpha = 1;
-  if (prep && !E.gros) { R(g, f.x - 1, y + 32 - E.haut - 9, 3, 4, '#e5484d'); R(g, f.x - 1, y + 32 - E.haut - 4, 3, 2, '#e5484d'); }
-  if (f.hp < f.max) { R(g, f.x - 7, f.y - E.haut - 3, 14, 2, '#17133a'); R(g, f.x - 7, f.y - E.haut - 3, 14 * Math.max(0, f.hp) / f.max, 2, '#e5484d'); } };
-const dessineBoss = f => { const fr = Math.floor(f.pas) % 2, e = f.etat, prep = e === 'vise' || e === 'leve' ? 1 - f.wind / f.wind0 : 0, tete = e === 'vise' ? Math.round(prep * 7) : e === 'charge' ? 7 : e === 'souffle' ? 3 : 0;
-  const im = PIX.boss(fr, !!f.rage, tete), cle = 'b' + fr + !!f.rage + tete; let x = f.x - 20, y = f.y - 36; ombre(f.x, f.y, 30);
+  if (prep && !E.gros) { const t = f.y - h - E.haut - 13; R(g, f.x - 2, t - 1, 5, 11, '#1c1038'); R(g, f.x - 1, t, 3, 5, '#ff5a4a'); R(g, f.x - 1, t + 7, 3, 2, '#ff5a4a'); }
+  if (f.hp < f.max) barre(f.x, f.y - E.haut - 4, 16, f.hp / f.max, '#e0344a', '#ff8a7a'); };
+const dessineBoss = f => { const fr = f.etat === 'marche' || f.etat === 'vise' || f.etat === 'charge' ? image(f) : -1, e = f.etat, prep = e === 'vise' || e === 'leve' ? 1 - f.wind / f.wind0 : 0, tete = e === 'vise' ? Math.round(prep * 7) : e === 'charge' ? 7 : e === 'souffle' ? 3 : 0;
+  const im = PIX.boss(fr, !!f.rage, tete), cle = 'b' + fr + !!f.rage + tete; let x = Math.round(f.x) - 30, y = Math.round(f.y) - 55; ombre(f.x, f.y, 44);
   if (e === 'vise') { x -= f.vx * prep * 5 + (time * 30 | 0) % 2; y -= f.vy * prep * 5; } if (e === 'leve') y -= prep * 4; if (e === 'souffle' && f.coup > 0) y += 2;
   // angle de la hache, côté droit : -1,57 = vers le haut, 0 = à plat, positif = au sol
-  let a = -1.35 + (e === 'marche' ? Math.sin(f.pas * 1.6) * .12 : 0); if (e === 'leve') a = -1.35 - prep * 1.1; if (e === 'vise' || e === 'charge') a = -2.7; if (e === 'souffle') a = f.sonne ? .9 : .75 - 3.2 * Math.max(0, (f.coup - COUP * .6) / (COUP * .4));
-  const s = f.face, z = s > 0 ? a : Math.PI - a, hx = f.x + s * 15, hy = y + 25, ax = PIX.hache(z, s < 0), devant = e === 'souffle';
-  const arme = () => g.drawImage(ax, Math.round(hx) - 36, Math.round(hy) - 36);
-  if (!devant) arme(); if (prep && (time * 12 | 0) % 2) lisere(im, cle, '#ff3b3b', x | 0, y | 0); g.drawImage(f.flash > 0 ? PIX.white(im, cle) : im, x | 0, y | 0); if (devant) arme();
+  let a = -1.35 + (e === 'marche' ? Math.sin(f.pas * 6.283) * .12 : 0); if (e === 'leve') a = -1.35 - prep * 1.1; if (e === 'vise' || e === 'charge') a = -2.7; if (e === 'souffle') a = f.sonne ? .9 : .75 - 3.2 * Math.max(0, (f.coup - COUP * .6) / (COUP * .4));
+  const s = f.face, z = s > 0 ? a : Math.PI - a, hx = f.x + s * 17.6, hy = y + 43.5, ax = PIX.hache(z, s < 0), devant = e === 'souffle';
+  const arme = () => g.drawImage(ax, Math.round(hx) - PIX.RT / 2, Math.round(hy) - PIX.RT / 2);
+  if (!devant) arme(); if (prep && (time * 12 | 0) % 2) lisere(im, cle, '#ff3b3b', x | 0, y | 0); g.drawImage(im, x | 0, y | 0); if (f.flash > 0) { g.globalAlpha = .55; g.drawImage(PIX.white(im, cle), x | 0, y | 0); g.globalAlpha = 1; } if (devant) arme();
   if (devant && f.coup > COUP * .3) for (let i = 0; i < 26; i++) { const q = -2.3 + i * .12, c = s > 0 ? q : Math.PI - q; for (let r = 0; r < i / 4; r += 2) R(g, hx + Math.cos(c) * (33 - r), hy + Math.sin(c) * (33 - r), 2, 2, r < 2 ? '#fff' : '#ff8a5e'); }
-  if (e === 'souffle' && f.sonne) for (let i = 0; i < 3; i++) { const q = time * 5 + i * 2.1; R(g, f.x + Math.cos(q) * 13 - 1, y - 1 + Math.sin(q) * 4, 3, 3, '#ffd84a'); } };
+  if (e === 'souffle' && f.sonne) for (let i = 0; i < 3; i++) { const q = time * 5 + i * 2.1; R(g, f.x + Math.cos(q) * 13 - 1, y + 6 + Math.sin(q) * 4, 3, 3, '#ffd84a'); } };
 const dessineTir = s => { const l = Math.hypot(s.vx, s.vy), x = s.vx / l, y = s.vy / l;
   if (s.k === 'fleche') { for (let i = -7; i < 5; i++) R(g, s.x + x * i - 1, s.y + y * i - 1, 3, 3, '#17133a'); for (let i = -7; i < 5; i++) R(g, s.x + x * i, s.y + y * i, 1, 1, i < -4 ? '#e5484d' : i > 2 ? '#fff' : '#ffe88a'); return; }
   for (let i = 3; i > 0; i--) R(g, s.x - x * i * 4 - 1 + rnd(-1, 1), s.y - y * i * 4 - 1 + rnd(-1, 1), 4 - i, 4 - i, s.k === 'feu' ? (i > 1 ? '#e5484d' : '#ffd84a') : '#4fae3c');
   R(g, s.x - 3, s.y - 3, 7, 7, '#17133a'); R(g, s.x - 2, s.y - 2, 5, 5, s.c); if (s.k === 'regard') { R(g, s.x - 1, s.y - 1, 3, 3, '#fff'); R(g, s.x, s.y, 1, 1, '#17133a'); } else R(g, s.x - 1, s.y - 1, 2, 2, '#ffe88a'); };
 // Effets au sol, dessinés sous les personnages. p va de 1 (début) à 0 (fin).
 const SOL = {
+  d: (f, p) => { const im = PIX.person(PIX.HERO, 'hero', f.dir, f.fr), x = fin(f.x) - PIX.PX, y = fin(f.y) - PIX.PY + 1; g.globalAlpha = .75 * p; g.drawImage(PIX.white(im, 'ombre' + f.dir + f.fr + (p > .55), p > .55 ? '#8f7ff0' : '#5fd8e8'), x, y); g.globalAlpha = .4 * p; g.drawImage(im, x, y); g.globalAlpha = 1; },
+  z: (f, p) => { g.globalAlpha = p * .85; g.strokeStyle = '#ffffff'; g.lineWidth = 1; const a = 34 * (1 - p), b = a + f.l * p; g.beginPath(); g.moveTo(f.x + f.dx * a, f.y + f.dy * a); g.lineTo(f.x + f.dx * b, f.y + f.dy * b); g.stroke(); g.globalAlpha = 1; },
+  f: (f, p) => { const r = Math.round(f.r * (1.5 - p * .7)); g.globalAlpha = Math.min(1, p * 1.6) * .8; R(g, f.x - r + 1, f.y - r, r * 2 - 2, r * 2, '#f0e4cc'); R(g, f.x - r, f.y - r + 1, r * 2, r * 2 - 2, '#f0e4cc'); R(g, f.x - r + 1, f.y + r - 2, r * 2 - 2, 1, '#c8b090'); g.globalAlpha = 1; },
   x: (f, p) => { g.globalAlpha = Math.min(1, p * 2); for (let i = 0; i < 7; i++) { let z = i * .9 + .2; const n = 9 + i * 5 % 7; for (let k = 3; k < n; k++) { z += k % 3 ? 0 : .25 * (i % 2 ? 1 : -1); R(g, f.x + Math.cos(z) * k * 1.6, f.y + Math.sin(z) * k, 2, 1, '#4a2f2a'); } } g.globalAlpha = 1; },
   r: (f, p) => { const q = 1 - p, r = 54 * (1 - (1 - Math.min(1, q * 1.7)) ** 2); g.globalAlpha = .28 * Math.min(1, p * 2); cercle(f.x, f.y, r | 0, '#5fe0d8', true); g.globalAlpha = Math.min(1, p * 2.5); cercle(f.x, f.y, r, '#fff'); cercle(f.x, f.y, Math.max(0, r - 4), '#5fe0d8'); cercle(f.x, f.y, r * .55, '#28a88f');
     for (let i = 0; i < 8; i++) { let z = i * .785 + .2; for (let k = 4; k < r; k += 2) { if (k % 10 < 2) z += i % 2 ? .13 : -.13; R(g, f.x + Math.cos(z) * k, f.y + Math.sin(z) * k, 2, 2, k > r - 14 ? '#fff' : '#8ff3ee'); } } g.globalAlpha = 1; },
@@ -393,75 +436,122 @@ const FX = {
   g: (f, p) => { const n = Math.min(1, (1 - p) * 2.5) * 14; for (let j = -1; j < 2; j++) for (let i = 0; i < n; i++) { const e = p * 3 * Math.sin((i + 1) / 15 * 3.14); if (e < .5) continue; const x = f.x + f.s * (i - 7 + j * 5), y = f.y - 7 + i; R(g, x + 1, y + 1, Math.ceil(e), 2, '#a3234f'); R(g, x, y, Math.ceil(e), 1, f.c); } },
   m: (f, p) => { const o = Math.max(0, p - .55) * 18 | 0; if (p < .2) return; for (const s of [-1, 1]) { R(g, f.x - 9, f.y + s * (o + 5) - 1, 19, 3, '#a3234f'); for (let i = -8; i <= 8; i += 4) { R(g, f.x + i - 1, f.y + s * (o + 2.5) - 1, 3, 3, '#fff'); R(g, f.x + i, f.y + s * o, 1, 2, '#fff'); } } },
   e: (f, p) => { for (let i = 0; i < 8; i++) { const z = i * .785 + .3, r = (1 - p) * 13; for (let k = 0; k < 3; k++) R(g, f.x + Math.cos(z) * (r + k * 2), f.y + Math.sin(z) * (r + k * 2), i % 2 ? 2 : 1, i % 2 ? 2 : 1, i % 2 ? '#fff' : f.c); } },
-  b: (f, p) => { g.globalAlpha = p * .5; g.drawImage(PIX.white(PIX.boss(f.fr, f.rage, 7), 'b' + f.fr + f.rage + 7, '#e5484d'), f.x - 20 | 0, f.y - 36 | 0); g.globalAlpha = 1; },
+  b: (f, p) => { g.globalAlpha = p * .5; g.drawImage(PIX.white(PIX.boss(f.fr, f.rage, 7), 'b' + f.fr + f.rage + 7, '#e5484d'), f.x - 30 | 0, f.y - 55 | 0); g.globalAlpha = 1; },
   v: (f, p) => { const x = Math.round(f.e.x), y = Math.round(f.e.y), w = (f.fort ? 9 : 5) * Math.min(1, p * 1.6) | 0, n = f.fort ? 44 : 26; g.globalAlpha = .45 * p + .1; R(g, x - w, y - n, w * 2, n, '#8ff3ee'); g.globalAlpha = .8 * p; R(g, x - (w >> 1), y - n - 4, w, n + 4, '#fff'); g.globalAlpha = 1; for (let i = 0; i < 4; i++) { const z = y - 4 - ((1 - p) * 40 + i * 9) % 32, a = x + [-8, 6, -5, 8][i]; R(g, a, z, 3, 1, '#7dffa0'); R(g, a + 1, z - 1, 1, 3, '#7dffa0'); } },
   h: (f, p) => { const h = Math.round(Math.sin(p * 3.14) * 11); if (h > 0) PIX.mainOs(g, f.x | 0, f.y | 0, Math.min(8, h)); R(g, f.x - 4, f.y - 1, 9, 2, '#4a2f2a'); },
   n: f => { if (f.f.mort) { f.t = 0; return; } const w = f.s.length * 4, x = clamp(f.f.x - w / 2, cam.x + 2, cam.x + W - w - 2) | 0, y = f.f.y - ENNEMIS[f.f.type].haut - 15 | 0; R(g, x - 2, y - 2, w + 3, 9, '#17133a'); txt(g, f.s, x, y, '#ffd84a'); },
 };
-const dessine = () => { let cx = Math.round(cam.x), cy = Math.round(cam.y); if (secousse > 0) { cx += rnd(-2, 2) | 0; cy += rnd(-2, 2) | 0; }
-  g.setTransform(1, 0, 0, 1, 0, 0); R(g, 0, 0, W, HH, scene === 'donjon' ? '#2b2350' : '#17133a'); g.translate(-cx, -cy); g.drawImage(layer, 0, 0); for (const f of fx) if (SOL[f.k]) SOL[f.k](f, f.t / f.d);
+const fin = v => Math.round(v * Q) / Q; // position arrondie au plus petit point affichable
+// Dessine un personnage à sa place exacte, sans sauter d'un pixel entier à l'autre.
+const glisse = (e, f) => { const x = fin(e.x) - Math.round(e.x), y = fin(e.y) - Math.round(e.y); g.translate(x, y); f(); g.translate(-x, -y); };
+const dessine = () => { let cx = fin(cam.x), cy = fin(cam.y); if (secousse > 0) { cx += rnd(-2, 2) | 0; cy += rnd(-2, 2) | 0; }
+  g.setTransform(Q, 0, 0, Q, 0, 0); R(g, 0, 0, W, HH, scene === 'donjon' ? '#122a3c' : '#17133a'); g.translate(-cx, -cy);
+  const dehors = []; // la forêt continue autour du village quand l'écran est plus grand que lui
+  if (scene === 'village' || scene === 'title') for (let y = Math.floor(cy / TS) - 1; y * TS < cy + HH + 40; y++) for (let x = Math.floor(cx / TS) - 1; x * TS < cx + W + 16; x++) if (at(x, y) === null && y !== 17 && y !== 18) dehors.push([x, y]);
+  const vil = scene === 'village' || scene === 'title'; if (scene === 'donjon' && (cx < 0 || cy < 0 || cx + W > mw * TS || cy + HH > mh * TS)) for (let y = Math.floor(cy / 256) * 256; y < cy + HH; y += 256) for (let x = Math.floor(cx / 256) * 256; x < cx + W; x += 256) g.drawImage(PIX.jardin(), x, y); g.drawImage(layer, vil ? -PIX.MARGE_VILLAGE : 0, vil ? -PIX.MARGE_VILLAGE : 0); for (const [x, y] of scene === 'donjon' ? torches : []) if (Math.abs(x - cx - W / 2) < W && Math.abs(y - cy - HH / 2) < HH) { g.drawImage(PIX.torche(), x - 6, y - 4); PIX.flamme(g, x, y + 1, time + x); } for (const f of fx) if (SOL[f.k]) SOL[f.k](f, f.t / f.d);
   const L = []; const add = (y, f) => L.push([y, f]), visible = (x, y, m = 40) => x > cx - m && x < cx + W + m && y > cy - m && y < cy + HH + m + 20;
-  if (scene === 'village' || scene === 'title') { for (let y = cy / TS - 1 | 0; y < (cy + HH) / TS + 2; y++) for (let x = cx / TS - 1 | 0; x < (cx + W) / TS + 1; x++) { const c = at(x, y); if (PIX.prop[c]) add(y * TS + 14, () => PIX.prop[c](g, x * TS, y * TS)); if (c === '~' && (x * 5 + y * 3 + (time * 1.5 | 0)) % 9 === 0) R(g, x * TS + 5, y * TS + 8, 4, 1, '#fff'); }
-    for (const m of MAISONS) add((m.y + 3) * TS - 2, () => { g.drawImage(PIX.house(m), m.x * TS - 6, m.y * TS - 17); });
-    for (const h of habitants) add(h.y, () => { perso(DEF[h.id], h, h.dir); if (h.act === 'dodo') txt(g, 'Z', h.x + 7 + (time * 2 | 0) % 2, h.y - 24 - (time * 3 | 0) % 3, '#fff'); }); }
-  for (const o of objs) add(o.y, () => { o.k === 'stele' ? PIX.grave(g, o.x - 8, o.y - 13, o.fait) : PIX.chest(g, o.x - 8, o.y - 13, o.fait); if (o.k === 'stele' && !o.fait) PIX.soul(g, o.x - 4, o.y - 27 + Math.sin(time * 3) * 2); });
-  if (scene === 'donjon') { for (let y = cy / TS | 0; y < (cy + HH) / TS + 1; y++) for (let x = cx / TS | 0; x < (cx + W) / TS; x++) if (at(x, y) === 2) add(y * TS + 13, () => PIX.pillar(g, x * TS, y * TS));
-    for (const i of items) add(i.y, () => { const b = Math.sin(time * 5 + i.x) * 1.5; if (i.k === 'ame') PIX.soul(g, i.x - 4, i.y - 12 + b, RARETES[DEF[i.id].rarete].c); if (i.k === 'coeur') PIX.heart(g, i.x - 4, i.y - 8 + b, '#ff4f8b'); if (i.k === 'lueur') { R(g, i.x - 2, i.y - 6 + b, 4, 4, '#ffd84a'); R(g, i.x - 1, i.y - 7 + b, 2, 6, '#ffd84a'); R(g, i.x - 1, i.y - 5 + b, 1, 1, '#fff'); } });
-    for (const a of allies) add(a.y, () => { if (a.ko) { PIX.soul(g, a.x - 4, a.y - 12 + Math.sin(time * 3 + a.x), '#6f8fb8'); return; } const im = perso(DEF[a.id], a, a.dir, '#8ff3ee'); if (a.inv > .1) { g.globalAlpha = .5; g.drawImage(PIX.white(im, a.id + a.dir + (a.pas ? (Math.floor(a.pas) % 2) + 1 : 0)), Math.round(a.x) - 10, Math.round(a.y) - 19); g.globalAlpha = 1; } if (a.hp < a.max * .98) { R(g, a.x - 6, a.y - 22, 12, 2, '#17133a'); R(g, a.x - 6, a.y - 22, 12 * a.hp / a.max, 2, '#8ff3ee'); } });
+  if (scene === 'village' || scene === 'title') { for (let y = cy / TS - 1 | 0; y < (cy + HH) / TS + 3; y++) for (let x = cx / TS - 2 | 0; x < (cx + W) / TS + 2; x++) { const c = at(x, y); if (PIX.prop[c]) add(y * TS + 14, () => PIX.prop[c === 'T' && y === 19 ? 'haie' : c](g, x * TS, y * TS)); if (c === '~' && (x * 5 + y * 3 + (time * 1.5 | 0)) % 9 === 0) R(g, x * TS + 5, y * TS + 8, 4, 1, '#fff'); }
+    for (const [x, y] of dehors) add(y * TS + 14, () => PIX.prop[y === 19 || y === 20 ? 'haie' : 'T'](g, x * TS, y * TS));
+    for (const m of MAISONS) add((m.y + 3) * TS - 2, () => { g.drawImage(PIX.house(m), m.x * TS - PIX.HX, m.y * TS - PIX.HY); if (m.id === 'chezmoi') for (let i = 0; i < 4; i++) { const q = (time * .35 + i / 4) % 1; g.fillStyle = `rgba(244,240,255,${.55 * (1 - q)})`; const r = 2 + q * 4 | 0, a = Math.round(m.x * TS + 38 + q * 9 + Math.sin(time + i * 2) * 2), b = Math.round(m.y * TS - 32 - q * 24); g.fillRect(a - r, b - r + 1, r * 2, r * 2 - 2); g.fillRect(a - r + 1, b - r, r * 2 - 2, r * 2); } }); // fumée de cheminée
+    for (const h of habitants) add(h.y, () => glisse(h, () => { perso(DEF[h.id], h, h.dir); if (h.act === 'dodo') texte('Z', h.x + 9 + (time * 2 | 0) % 2 | 0, h.y - 32 - (time * 3 | 0) % 3 | 0, '#fff'); })); }
+  for (const o of objs) add(o.y, () => { o.k === 'stele' ? PIX.grave(g, o.x - 8, o.y - 13, o.fait) : PIX.chest(g, o.x - 8, o.y - 13, o.fait); if (o.k === 'stele' && !o.fait) PIX.soul(g, o.x - 4, o.y - 34 + Math.sin(time * 3) * 2); });
+  if (scene === 'donjon') { for (let y = cy / TS - 1 | 0; y < (cy + HH) / TS + 3; y++) for (let x = cx / TS - 1 | 0; x < (cx + W) / TS + 1; x++) if (at(x, y) === 2) add(y * TS + 13, () => PIX.pillar(g, x * TS, y * TS, time));
+    for (const i of items) add(i.y, () => { const b = Math.sin(time * 5 + i.x) * 1.5; if (i.k === 'ame') PIX.soul(g, i.x - 4, i.y - 12 + b, RARETES[DEF[i.id].rarete].c); if (i.k === 'coeur') PIX.heart(g, i.x - 4, i.y - 8 + b, '#ff4f8b'); if (i.k === 'lueur') PIX.joyau(g, i.x, i.y - 1 + b); });
+    for (const a of allies) add(a.y, () => glisse(a, () => { if (a.ko) { PIX.soul(g, a.x - 4, a.y - 12 + Math.sin(time * 3 + a.x), '#6f8fb8'); return; } perso(DEF[a.id], a, a.dir, '#8ff3ee', a.inv > .1); if (a.hp < a.max * .98) barre(a.x, a.y - 32, 14, a.hp / a.max, '#3fc8c0', '#b8fff8'); }));
     for (const f of foes) if (visible(f.x, f.y)) { if (f.wind > 0 && f.att === 'massue') { g.globalAlpha = .35; cercle(f.ix, f.iy, 20 * (1 - f.wind / f.wind0 * .6) | 0, '#e5484d', true); g.globalAlpha = 1; cercle(f.ix, f.iy, 20, '#e5484d'); }
       if (f.boss) { if (f.etat === 'leve') { g.globalAlpha = .35; cercle(f.x, f.y, 40, '#e5484d', true); g.globalAlpha = 1; } if (f.etat === 'vise') { g.globalAlpha = .4; for (let i = 0; i < 12; i++) R(g, f.x + f.vx * i * 10 - 4, f.y + f.vy * i * 10 - 4, 8, 8, '#e5484d'); g.globalAlpha = 1; } }
-      add(f.y, () => f.boss ? dessineBoss(f) : dessineEnnemi(f)); } }
-  if (scene !== 'title') add(H.rite > 0 ? H.y + 16 : H.y, () => { if (H.hp <= 0) { g.save(); g.translate(H.x | 0, H.y | 0); g.rotate(-1.57); g.drawImage(PIX.person(PIX.HERO, 'hero', 'd', 0), -10, -14); g.restore(); return; } if (H.inv > 0 && H.rite <= 0 && scene === 'donjon' && (time * 16 | 0) % 2) return; if (scene === 'donjon') { const p = 1 - clamp(H.cd / LATENCE.attaque, 0, 1), socle = c => { R(g, H.x - 7, H.y - 1, 14, 3, c); R(g, H.x - 5, H.y - 2, 10, 5, c); }; if (p < 1) socle('#6a6a80'); g.save(); g.beginPath(); g.rect((H.x | 0) - 8, H.y - 4, 16 * p, 10); g.clip(); socle('#ffd84a'); g.restore(); } // le socle doré se remplit avec la recharge de l'attaque
-    if (H.rite > 0) { const q = H.rite > RITE - TOUCHE_SOL ? 0 : 1; g.drawImage(PIX.rite(q, H.dir === 'l'), Math.round(H.x) - 14, Math.round(H.y) - 23 - (q ? 0 : 2)); return; } if (H.faux > 0) { const q = 1 - H.faux / H.fauxD, k = Math.sin(Math.min(1, q * 1.4) * 3.14) * 3, x = H.x, y = H.y; H.x += H.ax * k; H.y += H.ay * k; perso(PIX.HERO_FRAPPE, H, H.dir); H.x = x; H.y = y; } else perso(PIX.HERO, H, H.dir); });
+      add(f.y, () => glisse(f, () => f.boss ? dessineBoss(f) : dessineEnnemi(f))); } }
+  if (scene !== 'title') add(H.rite > 0 ? H.y + 16 : H.y, () => glisse(H, () => { if (H.hp <= 0) { g.save(); g.translate(Math.round(H.x), Math.round(H.y)); g.rotate(-1.57); g.drawImage(PIX.person(PIX.HERO, 'hero', 'd', 0), -PIX.PX, -22); g.restore(); return; } if (H.inv > 0 && H.rite <= 0 && H.dash <= 0 && scene === 'donjon' && (time * 16 | 0) % 2) return; if (scene === 'donjon') { const p = 1 - clamp(H.cd / LATENCE.attaque, 0, 1), socle = c => { g.fillStyle = c; for (const [j, w] of [[-4, 5], [-3, 8], [-2, 9], [-1, 10], [0, 10], [1, 9], [2, 8], [3, 5]]) g.fillRect(Math.round(H.x) - w, Math.round(H.y) + j - 1, w * 2, 1); }; if (p < 1) socle('#5a4a78'); g.save(); g.beginPath(); g.rect(Math.round(H.x) - 10, H.y - 6, 20 * p, 12); g.clip(); socle('#ffd84a'); g.restore(); } // le socle doré se remplit avec la recharge de l'attaque
+    if (H.rite > 0) { const q = H.rite > RITE - TOUCHE_SOL ? 0 : 1; g.drawImage(PIX.rite(q, H.dir === 'l'), Math.round(H.x) - 20, Math.round(H.y) - 35 - (q ? 0 : 2)); return; } if (H.faux > 0) { const q = 1 - H.faux / H.fauxD, k = Math.sin(Math.min(1, q * 1.4) * 3.14) * 3, x = H.x, y = H.y; H.x += H.ax * k; H.y += H.ay * k; perso(PIX.HERO_FRAPPE, H, H.dir, '#ffe08a'); H.x = x; H.y = y; } else perso(PIX.HERO, H, H.dir, scene === 'donjon' ? '#ffe08a' : ''); }));
   if (H.faux > 0 && scene === 'donjon' && H.hp > 0) add(H.ay < -.3 ? H.y - .5 : H.y + 60, dessineFaux);
   L.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
+  if (scene === 'donjon') { // torches, brasiers, âmes : lueurs chaudes et froides ; lucioles du jardin
+    const f = 1 + Math.sin(time * 9) * .06 + Math.sin(time * 5.3) * .05; for (const [x, y] of torches) if (visible(x, y)) PIX.halo(g, x, y + 4, Math.round(16 * f) * 2, '#ff9a3c', .045);
+    for (let y = cy / TS - 2 | 0; y < (cy + HH) / TS + 3; y++) for (let x = cx / TS - 2 | 0; x < (cx + W) / TS + 2; x++) if (at(x, y) === 2 && PIX.styleColonne(x, y) === 3) PIX.halo(g, x * TS + 8, y * TS - 14, Math.round(21 * f) * 2, '#ff9a3c', .05);
+    for (const o of objs) if (o.k === 'stele' && !o.fait && visible(o.x, o.y)) PIX.halo(g, o.x, o.y - 24, 30, '#4fd8e0', .045);
+    for (let i = 0; i < 16; i++) { const a = PIX.h2(i, 1, 5), b = PIX.h2(i, 2, 5), x = ((a * 400 + time * (4 + a * 6) - cx * .9) % (W + 20) + W + 20) % (W + 20) - 10 + cx, y = ((b * 700 + Math.sin(time * .7 + i) * 12 - cy * .9) % (HH + 20) + HH + 20) % (HH + 20) - 10 + cy, k = Math.sin(time * 2 + i * 1.7); if (k > -.3) { R(g, x, y, 1, 1, k > .5 ? '#fffbd0' : '#b8e88a'); if (k > .7) { g.globalAlpha = .3; R(g, x - 1, y - 1, 3, 3, '#e8f8a0'); g.globalAlpha = 1; } } } }
+  if (vil) { // papillons et ombres des nuages
+    for (let i = 0; i < 6; i++) { const x = (4 + i * 3.7) * TS + Math.sin(time * .5 + i * 2) * 26 + Math.sin(time * 1.9 + i) * 6 | 0, y = (5 + i * 5 % 11) * TS + Math.cos(time * .4 + i * 3) * 20 + Math.sin(time * 3 + i) * 3 | 0, o = (time * 8 + i | 0) % 2, c = ['#ffffff', '#ffd95a', '#ff9dc4'][i % 3]; R(g, x - 1 - o, y - 1, 1 + o, 2, c); R(g, x + 1, y - 1, 1 + o, 2, c); R(g, x, y - 1, 1, 3, '#3a2a4a'); }
+    g.globalAlpha = .15; const n = PIX.nuages(), ox = (time * 5 | 0) % 256, oy = (time * 2 | 0) % 256; for (let y = Math.floor((cy - oy) / 256) * 256 + oy; y < cy + HH; y += 256) for (let x = Math.floor((cx - ox) / 256) * 256 + ox; x < cx + W; x += 256) g.drawImage(n, x, y); g.globalAlpha = 1; }
   for (const s of shots) { if (s.k) { dessineTir(s); continue; } R(g, s.x - 2, s.y - 2, 5, 5, '#17133a'); R(g, s.x - 1, s.y - 1, 3, 3, s.c); }
-  for (const f of fx) { if (f.k === 'p') R(g, f.x, f.y, 2, 2, f.c); if (f.k === 't') { txt(g, f.s, (f.x | 0) + 1, (f.y | 0) + 1, '#17133a'); txt(g, f.s, f.x | 0, f.y | 0, f.c); } if (FX[f.k]) FX[f.k](f, f.t / f.d); if (f.k === 'o') cercle(f.x, f.y, f.r * (1 - f.t * .9), f.c); if (f.k === 'l') { const n = 12; for (let i = 0; i <= n; i++) R(g, f.x + (f.x2 - f.x) * i / n + rnd(-2, 2), f.y + (f.y2 - f.y) * i / n + rnd(-2, 2), 2, 2, f.c); } }
-  if (cibleA && !talk && scene !== 'title') { const y = cibleA.y - 26 + Math.sin(time * 5); R(g, cibleA.x - 6, y, 12, 11, '#17133a'); R(g, cibleA.x - 5, y + 1, 10, 9, '#ffd84a'); txt(g, 'A', cibleA.x - 1 | 0, y + 3 | 0, '#17133a'); }
-  if (scene === 'village' && !Object.keys(save.defunts).length && !talk) { const m = MAISONS[0], x = m.x * TS + 24, y = (m.y + 3) * TS, d = Math.hypot(x - H.x, y - H.y); if (d > 60) { const q = Math.atan2(y - H.y, x - H.x); fleche(H.x + Math.cos(q) * 22, H.y - 8 + Math.sin(q) * 22); } else fleche(x, y - 34 + Math.sin(time * 5) * 2); }
-  g.setTransform(1, 0, 0, 1, 0, 0); if (scene === 'donjon') hud(); recharge(); };
-const fleche = (x, y) => { R(g, x - 3, y - 3, 7, 7, '#17133a'); R(g, x - 2, y - 2, 5, 5, '#ffd84a'); };
+  for (const f of fx) { if (f.k === 'p') R(g, f.x, f.y, 2, 2, f.c); if (f.k === 't') texte(f.s, f.x | 0, f.y | 0, f.c); if (FX[f.k]) FX[f.k](f, f.t / f.d); if (f.k === 'o') cercle(f.x, f.y, f.r * (1 - f.t * .9), f.c); if (f.k === 'l') { const n = 12; for (let i = 0; i <= n; i++) R(g, f.x + (f.x2 - f.x) * i / n + rnd(-2, 2), f.y + (f.y2 - f.y) * i / n + rnd(-2, 2), 2, 2, f.c); } }
+  if (cibleA && !talk && scene !== 'title') { const im = PIX.icone(iconeA()); g.drawImage(im, Math.round(cibleA.x - 9), Math.round(cibleA.y - 40 + Math.sin(time * 5) * 1.5)); }
+  if (scene === 'village' && !Object.keys(save.defunts).length && !talk) { const m = MAISONS[0], x = m.x * TS + 24, y = (m.y + 3) * TS, d = Math.hypot(x - H.x, y - H.y); if (d > 60) { const q = Math.atan2(y - H.y, x - H.x); fleche(H.x + Math.cos(q) * 22, H.y - 8 + Math.sin(q) * 22); } else fleche(x, y - 40 + Math.sin(time * 5) * 2); }
+  g.setTransform(Q, 0, 0, Q, 0, 0); if (scene === 'donjon') hud(); recharge(); bandeau(); };
+const fleche = (x, y) => PIX.joyau(g, x, y + 3);
 const cercle = (x, y, r, c, plein) => { if (plein) { for (let j = -r; j <= r; j += 2) { const w = Math.sqrt(r * r - j * j) | 0; R(g, x - w, y + j, w * 2, 2, c); } return; } const n = Math.max(12, r * 1.4 | 0); for (let i = 0; i < n; i++) { const a = i / n * 6.28; R(g, x + Math.cos(a) * r, y + Math.sin(a) * r, 2, 2, c); } };
-const hud = () => { const barre = (x, y, w, v, c) => { R(g, x, y, w + 2, 6, '#17133a'); R(g, x + 1, y + 1, w, 4, '#4a3c68'); R(g, x + 1, y + 1, w * clamp(v, 0, 1), 4, c); R(g, x + 1, y + 1, w * clamp(v, 0, 1), 1, '#ffffff66'); };
-  PIX.heart(g, 3, 3, '#ff4f8b'); barre(12, 3, 46, H.hp / H.max, '#ff4f8b'); PIX.soul(g, 3, 11, '#8ff3ee'); barre(12, 12, 34, 1 - Math.max(0, H.rcd) / LATENCE.reveil, H.rcd <= 0 ? '#5fe0d8' : '#56789a'); const s = String(save.lueurs); R(g, 4, 23, 4, 4, '#17133a'); R(g, 5, 23, 2, 4, '#ffd84a'); R(g, 4, 24, 4, 2, '#ffd84a'); R(g, 11, 21, s.length * 4 + 1, 8, '#17133a'); txt(g, s, 12, 23, '#ffd84a');
-  const ox = W - (mw >> 1) - 4, oy = 3; R(g, ox - 1, oy - 1, (mw >> 1) + 3, (mh >> 1) + 3, '#17133acc'); const B = run.G.boss; for (let y = 0; y < mh; y += 2) for (let x = 0; x < mw; x += 2) { const i = x + y * mw; if (!run.vu[i]) continue; if (at(x, y) || at(x + 1, y) || at(x, y + 1)) R(g, ox + x / 2, oy + y / 2, 1, 1, x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.h ? '#e5484d' : '#b9a7d8'); }
-  for (const o of objs) if (!o.fait && run.vu[(o.x / TS | 0) + (o.y / TS | 0) * mw]) R(g, ox + o.x / 32, oy + o.y / 32, 2, 2, o.k === 'stele' ? '#8ff3ee' : '#ffd84a'); if ((time * 4 | 0) % 2) R(g, ox + H.x / 32, oy + H.y / 32, 2, 2, '#fff');
-  const b = run.boss; if (b && !b.dort && b.hp > 0) { R(g, 14, HH - 10, 132, 7, '#17133a'); R(g, 15, HH - 9, 130, 5, '#4a3c68'); R(g, 15, HH - 9, 130 * b.hp / b.max, 5, '#e5484d'); txt(g, 'MINOTAURE', 63, HH - 17, '#17133a'); txt(g, 'MINOTAURE', 62, HH - 18, '#fff'); } };
+// La mini-carte a son propre petit écran, sous le bouton Menu.
+const hud = () => { const c = $('carte'), m = c.getContext('2d'); if (c.width !== mw >> 1) { c.width = mw >> 1; c.height = mh >> 1; } m.clearRect(0, 0, c.width, c.height);
+  const B = run.G.boss; for (let y = 0; y < mh; y += 2) for (let x = 0; x < mw; x += 2) { const i = x + y * mw; if (!run.vu[i]) continue; if (at(x, y) || at(x + 1, y) || at(x, y + 1)) R(m, x / 2, y / 2, 1, 1, x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.h ? '#e5484d' : '#b9a7d8'); }
+  for (const o of objs) if (!o.fait && run.vu[(o.x / TS | 0) + (o.y / TS | 0) * mw]) R(m, o.x / 32, o.y / 32, 2, 2, o.k === 'stele' ? '#8ff3ee' : '#ffd84a'); if ((time * 4 | 0) % 2) R(m, H.x / 32, H.y / 32, 2, 2, '#fff'); };
 
 // ---------------- panneaux ----------------
 const panelOpen = () => !$('panel').hidden; let apres = null;
-const ouvrir = (titre, html, onClose) => { lacher(); $('ph').textContent = titre; $('pb').innerHTML = html; $('panel').hidden = false; $('close').textContent = 'Fermer'; apres = onClose || null; $('pb').scrollTop = 0; $('close').focus({ preventScroll: true }); };
+const ouvrir = (titre, html, onClose) => { lacher(); $('ph').textContent = titre; $('pb').innerHTML = html; $('panel').hidden = false; $('onglets').hidden = true; $('close').textContent = 'Fermer'; apres = onClose || null; $('pb').scrollTop = 0; $('close').focus({ preventScroll: true }); };
 const fermer = () => { if (!panelOpen()) return; $('panel').hidden = true; $('pb').innerHTML = ''; inp.tap = false; sauver(); const f = apres; apres = null; f && f(); };
 $('close').onclick = fermer; $('menu').onclick = () => { audio(); if (scene !== 'title' && !fige) menuPause(); };
 const agir = f => { $('pb').onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) f(b.dataset.f, b.dataset.v, b); }; };
 const refaire = f => { const y = $('pb').scrollTop, a = document.activeElement?.dataset, k = a?.f, v = a?.v, ap = apres; f(); apres = ap; $('pb').scrollTop = y; if (k) [...$('pb').querySelectorAll('[data-f]')].find(q => q.dataset.f === k && q.dataset.v === v)?.focus({ preventScroll: true }); };
-const portraits = () => $('pb').querySelectorAll('canvas[data-d]').forEach(c => { c.width = 20; c.height = 22; c.getContext('2d').drawImage(PIX.person(DEF[c.dataset.d], c.dataset.d, 'd', 0), 0, 0); });
+const portraits = () => $('pb').querySelectorAll('canvas[data-d]').forEach(c => { const im = (c.closest('.dex') ? PIX.vignette : PIX.portrait)(DEF[c.dataset.d]); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); });
 const bourse = () => `<p class="purse">${save.lueurs} lueurs</p>`;
 const lit = () => { ouvrir('Où veux-tu rêver ?', REVES.map((r, i) => `<button class="dream" data-f="go" data-v="${r.id}" ${r.pret ? '' : 'disabled'}><canvas width="48" height="42" data-b="${i}"></canvas><span><strong>${r.nom}</strong><small>${r.pret ? `Boss : ${r.boss}. Valeur à retrouver : ${r.valeur}${save.victoires ? ' (retrouvée)' : ''}.` : 'Ce rêve n\'est pas encore construit.'}</small></span></button>`).join('') + (Object.keys(save.defunts).length ? `<p>Équipe : ${save.equipe.length ? save.equipe.map(i => DEF[i].nom).join(', ') : 'personne pour l\'instant'}.</p>` : ''));
   $('pb').querySelectorAll('canvas[data-b]').forEach(c => PIX.bio(c.getContext('2d'), +c.dataset.b, 0, 0, 48, 42)); agir(() => { fermer(); vaDonjon(); }); };
 const pSalle = () => { ouvrir('Salle de sport', `<p>Tu développes ton personnage ici. <b class="purse">${save.pts} point${save.pts > 1 ? 's' : ''} à répartir</b></p>` + Object.entries(STATS).map(([k, s]) => `<div class="row stat"><div><strong>${s.nom}</strong><small>${s.effet}</small><small>Renforce : ${DEFUNTS.filter(d => d.aff === k && save.defunts[d.id]).map(d => d.nom).join(', ') || 'personne de ton équipe pour l\'instant'}</small></div><span class="val">${save.stats[k]}</span><button class="act y" data-f="plus" data-v="${k}" aria-label="Ajouter un point en ${s.nom}" ${save.pts ? '' : 'disabled'}>+</button></div>`).join('') + `<button class="act" data-f="zero">Tout redistribuer (gratuit)</button>`);
   agir((f, v) => { if (f === 'plus' && save.pts) { save.stats[v]++; save.pts--; SON.prend(); } if (f === 'zero') { for (const k in save.stats) { save.pts += save.stats[k]; save.stats[k] = 0; } } sauver(); refaire(pSalle); }); };
+const possedes = () => DEFUNTS.filter(d => save.defunts[d.id]);
+const jauge = (v, c) => `<i class="jauge" style="--v:${Math.round(clamp(v, 0, 1) * 100)}%;--c:${c}"></i>`;
+const etoiles = n => `<span class="etoiles" role="img" aria-label="${n} étoile${n > 1 ? 's' : ''} sur 5">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
+const carte = (d, q) => { const r = RARETES[d.rarete]; return `<strong>${d.nom}, ${d.metier.toLowerCase()}</strong><small class="ligne"><b style="color:${r.c}">${r.nom}</b><b>Niveau ${q.lvl}</b>${etoiles(q.et)}</small>`; };
 const prixDef = q => 10 + q.lvl * 8;
-const pDefunts = () => { const l = DEFUNTS.filter(d => save.defunts[d.id]); ouvrir('Maison des défunts', bourse() + (l.length ? `<p>Équipe : ${save.equipe.length} sur ${MAX_EQUIPE}. Un doublon trouvé en rêve donne des étoiles.</p>` : '<p>Personne ne vit encore ici. Va dormir, ils t\'attendent en rêve.</p>') + l.map(d => { const q = save.defunts[d.id], on = save.equipe.includes(d.id), r = RARETES[d.rarete], p = prixDef(q), bon = save.stats[d.aff] * 6; return `<div class="row"><canvas data-d="${d.id}"></canvas><div><strong>${d.nom}, ${d.metier.toLowerCase()}</strong><small style="color:${r.c};font-weight:700">${r.nom}, niveau ${q.lvl}, ${q.et} étoile${q.et > 1 ? 's' : ''} sur 5</small><small>${d.desc}</small><small>Lié à ta ${STATS[d.aff].nom} : +${bon} % grâce à ton build</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${d.id}">${on ? 'Laisser au village' : 'Mettre dans l\'équipe'}</button><button class="act" data-f="up" data-v="${d.id}" ${save.lueurs < p ? 'disabled' : ''}>Niveau +1 (${p} lueurs)</button></div></div>`; }).join('').replaceAll('Lié à ta Esprit', 'Lié à ton Esprit').replaceAll('Lié à ta Lien', 'Lié à ton Lien') + `<h3>Collection : ${l.length} sur ${TOTAL_DEFUNTS}</h3><p>${DEFUNTS.length} défunts existent déjà dans cette version.</p><div class="dex">${Array.from({ length: TOTAL_DEFUNTS }, (_, i) => { const d = DEFUNTS[i]; return `<div>${d && save.defunts[d.id] ? `<canvas data-d="${d.id}"></canvas>` : i + 1}</div>`; }).join('')}</div>`); portraits();
+const pDefunts = () => { const l = possedes(); ouvrir('Maison des défunts', bourse() + (l.length ? `<p>Équipe : ${save.equipe.length} sur ${MAX_EQUIPE}. Un doublon trouvé en rêve donne des étoiles.</p>` : '<p>Personne ne vit encore ici. Va dormir, ils t\'attendent en rêve.</p>') + l.map(d => { const q = save.defunts[d.id], on = save.equipe.includes(d.id), p = prixDef(q), bon = save.stats[d.aff] * 6; return `<div class="row${on ? ' choisi' : ''}"><canvas data-d="${d.id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small><small>Lié à ta ${STATS[d.aff].nom} : +${bon} % grâce à ton build</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${d.id}">${on ? 'Laisser au village' : 'Mettre dans l\'équipe'}</button><button class="act" data-f="up" data-v="${d.id}" ${save.lueurs < p ? 'disabled' : ''}>Niveau +1 (${p} lueurs)</button></div></div>`; }).join('').replaceAll('Lié à ta Esprit', 'Lié à ton Esprit').replaceAll('Lié à ta Lien', 'Lié à ton Lien') + '<p>Ta collection complète est dans le Menu, onglet Collection.</p>'); portraits();
   agir((f, v) => { const q = save.defunts[v]; if (f === 'eq') { if (save.equipe.includes(v)) save.equipe = save.equipe.filter(i => i !== v); else if (save.equipe.length < MAX_EQUIPE) save.equipe.push(v); } if (f === 'up' && save.lueurs >= prixDef(q)) { save.lueurs -= prixDef(q); q.lvl++; SON.niveau(); } sauver(); refaire(pDefunts); }); };
 const pGarage = () => { const li = t => Object.keys(save.objets).filter(k => OBJETS[k].type === t).map(k => { const o = OBJETS[k], n = save.objets[k], on = save[t] === k, p = 20 + n * 20, nul = k === 'pyjama'; return `<div class="row" style="grid-template-columns:minmax(0,1fr)"><div><strong>${o.nom}${n ? ' +' + n : ''}</strong><small>${o.desc}</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${k}" ${on ? 'disabled' : ''}>${on ? 'Équipé' : 'Équiper'}</button>${nul ? '' : `<button class="act" data-f="up" data-v="${k}" ${save.lueurs < p || n >= 9 ? 'disabled' : ''}>Améliorer : ${t === 'arme' ? `+${2 * FORCE_FAUX} dégâts` : '+6 vie'} (${p} lueurs)</button>`}</div></div>`; }).join('');
   ouvrir('Garage', bourse() + '<h3>Armes</h3>' + li('arme') + '<h3>Armures</h3>' + li('armure')); agir((f, v) => { const n = save.objets[v], p = 20 + n * 20; if (f === 'eq') save[OBJETS[v].type] = v; if (f === 'up' && save.lueurs >= p && n < 9) { save.lueurs -= p; save.objets[v]++; SON.niveau(); } sauver(); refaire(pGarage); }); };
-let sur = 0;
-const menuPause = () => { sur = 0; const C = calc(); ouvrir('Pause', `<p><b class="purse">Niveau ${save.lvl}</b>, ${save.xp | 0} sur ${xpHero()} d'expérience. ${C.vie} de vie, ${C.deg} de dégâts. ${save.lueurs} lueurs.</p>
-<h3>Commandes</h3><dl class="keys"><dt>Croix</dt><dd>Bouger (flèches ou ZQSD)</dd><dt>A</dt><dd>Frapper, parler, ouvrir (espace). Un coup toutes les ${LATENCE.attaque} secondes</dd><dt>B</dt><dd>Esquiver sans prendre de dégâts (majuscule). Recharge : ${LATENCE.esquive} secondes</dd><dt>C</dt><dd>Réveil : relève les défunts tombés, soigne et blesse les ennemis proches (E). Recharge : ${LATENCE.reveil} secondes</dd></dl>
-<div class="acts"><button class="act y" data-f="x">Continuer</button><button class="act" data-f="son">Son : ${save.son ? 'activé' : 'coupé'}</button>${scene === 'donjon' ? '<button class="act" data-f="out">Se réveiller (tu gardes tout)</button>' : ''}<button class="act" data-f="reset">Recommencer à zéro</button></div><p style="margin-top:16px"><claude-share></claude-share> <claude-comment></claude-comment></p>`);
-  agir((f, v, b) => { if (f === 'x') fermer(); if (f === 'son') { save.son = !save.son; b.textContent = 'Son : ' + (save.son ? 'activé' : 'coupé'); } if (f === 'out') { fermer(); if (run && !run.fini) { run.fini = true; bilan(false, true); } } if (f === 'reset') { if (!sur++) b.textContent = 'Tout effacer ? Appuie encore'; else { save = neuf(save.gen + 1); apres = null; fermer(); debut(); } } }); };
+// Le menu : quatre onglets. On y consulte tout, les améliorations restent dans les maisons du village.
+const plein = () => { try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch (e) {} };
+let sur = 0, onglet = 'equipe', fiche = null;
+const ONGLETS = {
+  equipe: ['Équipe', () => save.equipe.length ? `<p>${save.equipe.length} défunt${save.equipe.length > 1 ? 's' : ''} sur ${MAX_EQUIPE} à tes côtés.</p>` + save.equipe.map(id => { const d = DEF[id], q = save.defunts[id], a = scene === 'donjon' && allies.find(z => z.id === id);
+      return `<div class="row"><canvas data-d="${id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small>${a ? `<small class="mesure"><span>${a.ko ? 'À terre' : 'Vie'}</span>${jauge(a.hp / a.max, '#8ff3ee')}</small>` : ''}<small class="mesure"><span>Exp.</span>${jauge(q.xp / xpDef(q.lvl), '#ffd84a')}</small></div></div>`; }).join('') + '<p>Pour changer ton équipe : la maison des défunts, toit violet.</p>'
+    : `<p>${possedes().length ? 'Ton équipe est vide. Compose-la dans la maison des défunts, toit violet.' : 'Personne pour l\'instant. Dors dans ta maison, toit rouge : ils t\'attendent en rêve.'}</p>`],
+  heros: ['Héros', () => { const C = calc(), o = k => `<strong>${OBJETS[save[k]].nom}${save.objets[save[k]] ? ' +' + save.objets[save[k]] : ''}</strong><small>${OBJETS[save[k]].desc}</small>`;
+    return `<div class="row"><canvas data-h></canvas><div><strong>Niveau ${save.lvl}</strong><small class="mesure"><span>Exp.</span>${jauge(save.xp / xpHero(), '#ffd84a')}<span>${save.xp | 0}/${xpHero()}</span></small></div></div>
+<div class="chiffres"><div><b>${C.vie}</b>Vie</div><div><b>${C.deg}</b>Dégâts</div>${Object.entries(STATS).map(([k, t]) => `<div><b>${save.stats[k]}</b>${t.nom}</div>`).join('')}</div>
+${save.pts ? `<p class="purse">${save.pts} point${save.pts > 1 ? 's' : ''} à répartir à la salle de sport, toit bleu.</p>` : ''}
+<h3>Équipement</h3><div class="row seul"><div>${o('arme')}</div></div><div class="row seul"><div>${o('armure')}</div></div>`; }],
+  dex: ['Collection', () => { const n = possedes().length, d = fiche && DEF[fiche], q = d && save.defunts[fiche];
+    return `<div class="compte"><strong>${n} sur ${TOTAL_DEFUNTS}</strong>${jauge(n / TOTAL_DEFUNTS, '#ffd84a')}</div>${q ? `<div class="row"><canvas data-d="${d.id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small></div></div>` : `<p>${n ? 'Touche un défunt pour voir sa fiche.' : 'Chaque défunt rencontré en rêve prendra sa place ici.'}</p>`}
+<div class="dex">${Array.from({ length: TOTAL_DEFUNTS }, (_, i) => { const e = DEFUNTS[i]; return e && save.defunts[e.id] ? `<button data-f="fiche" data-v="${e.id}" aria-label="${e.nom}" aria-pressed="${fiche === e.id}" style="--c:${RARETES[e.rarete].c}"><canvas data-d="${e.id}"></canvas></button>` : `<div>${i + 1}</div>`; }).join('')}</div><p>${DEFUNTS.length} défunts existent déjà dans cette version.</p>`; }],
+  options: ['Options', () => `<div class="acts"><button class="act" data-f="son">Son : ${save.son ? 'activé' : 'coupé'}</button>${document.fullscreenEnabled ? `<button class="act" data-f="plein">${document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}</div>
+<h3>Commandes</h3><dl class="keys"><dt>Croix</dt><dd>Bouger <kbd>Flèches</kbd> <kbd>ZQSD</kbd></dd><dt><canvas data-i="faux"></canvas></dt><dd>Frapper en donjon. Devient une bulle pour parler, une main pour ramasser ou utiliser <kbd>Espace</kbd><br>Recharge : ${LATENCE.attaque} secondes</dd><dt><canvas data-i="chaussure"></canvas></dt><dd>Esquiver sans prendre de dégâts <kbd>Maj</kbd><br>Recharge : ${LATENCE.esquive} secondes</dd><dt><canvas data-i="rite"></canvas></dt><dd>Réveil : relève les défunts tombés, soigne et blesse les ennemis proches <kbd>E</kbd><br>Recharge : ${LATENCE.reveil} secondes</dd></dl>
+<h3>Partie</h3><div class="acts"><button class="act" data-f="reset">Recommencer à zéro</button></div><p><claude-share></claude-share> <claude-comment></claude-comment></p>`],
+};
+const menuPause = () => { sur = 0; ouvrir('Menu', (ONGLETS[onglet][1])() + (scene === 'donjon' ? '<div class="acts sortie"><button class="act" data-f="out">Quitter le rêve (tu gardes tout)</button></div>' : ''));
+  $('onglets').hidden = false; $('onglets').innerHTML = Object.entries(ONGLETS).map(([k, [n]]) => `<button role="tab" data-o="${k}" aria-selected="${k === onglet}">${n}</button>`).join(''); portraits();
+  const h = $('pb').querySelector('canvas[data-h]'); if (h) { h.width = h.height = 64; h.getContext('2d').drawImage(PIX.portrait(PIX.HERO), 0, 0); }
+  $('pb').querySelectorAll('canvas[data-i]').forEach(c => dessineIcone(c, c.dataset.i));
+  agir((f, v, b) => { if (f === 'plein') { document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : plein(); fermer(); } if (f === 'fiche') { fiche = v; refaire(menuPause); } if (f === 'son') { save.son = !save.son; b.textContent = 'Son : ' + (save.son ? 'activé' : 'coupé'); } if (f === 'out') { fermer(); if (run && !run.fini) { run.fini = true; bilan(false, true); } } if (f === 'reset') { if (!sur++) b.textContent = 'Tout effacer ? Appuie encore'; else { save = neuf(save.gen + 1); apres = null; fiche = null; onglet = 'equipe'; fermer(); debut(); } } }); };
+const vaOnglet = k => { onglet = k; SON.mot(); menuPause(); $('onglets').querySelector('[aria-selected=true]').focus({ preventScroll: true }); };
+$('onglets').onclick = e => { const b = e.target.closest('[data-o]'); if (b) vaOnglet(b.dataset.o); };
+$('onglets').addEventListener('keydown', e => { const p = { ArrowRight: 1, ArrowLeft: -1 }[e.code]; if (!p) return; const l = Object.keys(ONGLETS); e.preventDefault(); vaOnglet(l[(l.indexOf(onglet) + p + l.length) % l.length]); });
 const bilan = (ok, choix) => { if (scene !== 'donjon') return; const n = {}; run.ames.forEach(i => n[i] = (n[i] || 0) + 1); const l = Object.entries(n); lacher();
   ouvrir(ok ? 'Le Minotaure est vaincu' : choix ? 'Tu ouvres les yeux' : 'Réveil en sursaut', `<p>${ok ? 'Tu as retrouvé <b class="purse">le courage</b>, la première des 4 valeurs. Le prochain rêve en Grèce sera plus corsé.' : 'Tu gardes tout ce que tu as trouvé : défunts, expérience et lueurs.'}</p><p>${run.tues} ennemi${run.tues > 1 ? 's' : ''} dissipé${run.tues > 1 ? 's' : ''}, ${run.lueurs} lueurs gagnées.</p>` + (l.length ? '<h3>Rencontres de la nuit</h3>' + l.map(([i, q]) => `<div class="row"><canvas data-d="${i}"></canvas><div><strong>${DEF[i].nom}${q > 1 ? ' x' + q : ''}</strong><small>${DEF[i].desc}</small></div></div>`).join('') : '') + '<button class="go" data-f="x">Se lever</button>', () => { vaMaison(true); sauver(); });
   portraits(); agir(fermer); };
 
 // ---------------- démarrage ----------------
-const debut = () => { vaVillage(DEPART.x * TS + 8, DEPART.y * TS + 8); H.dir = 'u'; if (!save.intro) parler(INTRO, () => { save.intro = true; sauver(); }); };
-const taille = () => { const d = window.devicePixelRatio || 1, land = innerWidth > innerHeight, mW = land ? innerWidth - 390 : innerWidth - 40, mH = land ? innerHeight - 40 : innerHeight - 40 - 250; const k = Math.max(1, Math.floor(Math.min(mW * d / W, mH * d / HH))); $('view').style.width = W * k / d + 'px'; $('view').style.height = HH * k / d + 'px'; cv.style.width = W * k / d + 'px'; cv.style.height = HH * k / d + 'px'; };
+const debut = () => { vaVillage(DEPART.x * TS + 8, DEPART.y * TS + 8); H.dir = 'u'; if (!save.intro) parler(INTRO.map(([w, t]) => [w, t, PIX.HERO]), () => { save.intro = true; sauver(); }); };
+// Sans écran tactile, la croix disparaît et les boutons montrent les touches du clavier. Un doigt posé sur l'écran les fait revenir.
+document.body.classList.toggle('clavier', !navigator.maxTouchPoints && !matchMedia('(any-pointer:coarse)').matches);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && document.body.classList.contains('clavier')) { document.body.classList.remove('clavier'); taille(); } }, true);
+// Le jeu remplit tout l'écran. L'échelle est un nombre entier de vrais pixels, pour garder des dessins nets ; la vue s'adapte à la forme de l'écran.
+const taille = () => { const d = window.devicePixelRatio || 1, w = Math.round(innerWidth * d), h = Math.round(innerHeight * d), k = Math.max(1, Math.floor(Math.min(w, h) / 176)), debout = h > w;
+  W = Math.ceil(w / k); HH = Math.ceil(h / k); Q = k % 3 === 0 ? 3 : k % 2 === 0 ? 2 : k; cv.width = W * Q; cv.height = HH * Q; g.imageSmoothingEnabled = false; cv.style.width = W * k / d + 'px'; cv.style.height = HH * k / d + 'px';
+  const tactile = !document.body.classList.contains('clavier'), px = k / d; MARGE = debout ? [Math.round(90 / px), Math.round((tactile ? 210 : 80) / px)] : [0, 0]; if (map) camera(true); };
 addEventListener('resize', taille); taille();
 save = lire(); vaVillage(DEPART.x * TS, DEPART.y * TS); scene = 'title'; $('goal').hidden = true; if (save.intro) $('play').textContent = 'Continuer';
 const pret = connecter();
-$('play').onclick = async () => { audio(); $('play').disabled = true; $('play').textContent = 'Chargement'; await Promise.race([pret, new Promise(r => setTimeout(r, 2500))]); $('title').hidden = true; debut(); };
+$('play').onclick = async () => { audio(); if (!document.body.classList.contains('clavier')) plein(); // sur téléphone, le jeu prend tout l'écran si le navigateur l'accepte
+  $('play').disabled = true; $('play').textContent = 'Chargement'; await Promise.race([pret, new Promise(r => setTimeout(r, 2500))]); $('title').hidden = true; debut(); };
 let last = 0; const boucle = t => { requestAnimationFrame(boucle); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (!panelOpen()) maj(dt); dessine(); }; requestAnimationFrame(boucle);
 try { window.claude?.hot?.snapshot?.(() => { sauver(); return {}; }); } catch (e) {}
 

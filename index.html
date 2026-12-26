@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Le village des défunts</title>
-<meta name="claude:search" content="Jeu vidéo d'action vu de dessus en pixel art, dans le style Game Boy Color. On joue un nécromancien qui explore un donjon généré au hasard, recrute des défunts, bat un boss, puis revient dans un petit village pour améliorer son équipe. Mélange d'action RPG, de dungeon crawler et de collection de personnages, jouable au doigt ou au clavier.">
+<meta name="claude:search" content="Jeu vidéo d'action vu de dessus en pixel art coloré et ombré, dans le style des jeux de rôle Game Boy Advance. On joue un nécromancien qui explore un donjon généré au hasard, recrute des défunts, bat un boss, puis revient dans un petit village pour améliorer son équipe. Mélange d'action RPG, de dungeon crawler et de collection de personnages, jouable au doigt ou au clavier.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Jersey+10&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -27,7 +27,7 @@
     <button id="bA" aria-label="Frapper"><canvas></canvas><i></i><kbd>Espace</kbd></button>
   </div>
   <div id="goal" hidden></div>
-  <div id="talk" hidden><b id="who"></b><p id="say"></p><span id="more" aria-hidden="true"></span></div>
+  <div id="talk" hidden><canvas id="tete" width="64" height="64" aria-hidden="true" hidden></canvas><b id="who"></b><p id="say"></p><span id="more" aria-hidden="true"></span></div>
   <div id="title">
     <h1>Le village des défunts</h1>
     <p>Première version jouable, titre provisoire</p>
@@ -38,6 +38,10 @@
   <div id="sheet"><header><h2 id="ph"></h2><button id="close">Fermer</button></header><nav id="onglets" role="tablist" hidden></nav><div id="pb"></div></div>
 </div>
 <script src="donnees.js"></script>
+<script src="pinceau.js"></script>
+<script src="personnages.js"></script>
+<script src="ennemis.js"></script>
+<script src="decors.js"></script>
 <script src="sprites.js"></script>
 <script src="jeu.js"></script>
 </body>

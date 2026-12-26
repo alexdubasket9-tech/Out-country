@@ -1,6 +1,6 @@
 # Le village des défunts (titre provisoire)
 
-Jeu en pixel art façon Game Boy Color, vu de dessus : exploration de donjons générés au hasard, action RPG et collection de personnages.
+Jeu en pixel art façon Game Boy Advance, vu de dessus : exploration de donjons générés au hasard, action RPG et collection de personnages.
 
 Une personne en burn-out quitte la grande ville pour le village de son enfance. Chaque nuit, elle part en rêve chercher les 4 valeurs du bonheur, aidée par les défunts qu'elle rencontre.
 
@@ -16,6 +16,7 @@ Première version jouable :
 - des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s), réglables en haut de `donnees.js` ;
 - 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
+- un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;
 - les améliorations du héros, des défunts et de l'équipement.
 
 Pas encore construits : les 3 autres mondes (moderne, extraterrestre, post-apocalyptique enneigé), les autres défunts et la musique.
@@ -37,6 +38,10 @@ Il n'y a rien à installer : télécharge le dossier et ouvre `index.html` dans 
 | Fichier | Contenu |
 | --- | --- |
 | `donnees.js` | les défunts, les objets, le plan du village : ce qui se change le plus facilement |
-| `sprites.js` | les dessins en pixel art |
+| `pinceau.js` | le moteur de dessin : il transforme des volumes simples en pixel art ombré |
+| `personnages.js` | le héros, les défunts et leurs portraits |
+| `ennemis.js` | les ennemis, le Minotaure, la faux et la hache |
+| `decors.js` | le village, les maisons, l'intérieur, le donjon grec |
+| `sprites.js` | les petits dessins : âmes, coeurs, vignettes des rêves, boutons |
 | `jeu.js` | les règles, les combats, les donjons, la sauvegarde |
 | `index.html` et `style.css` | la page et son apparence |

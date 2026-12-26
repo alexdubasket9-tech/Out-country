@@ -24,39 +24,49 @@ const TOTAL_DEFUNTS = 85;   // la collection complète visée
 const MAX_EQUIPE = 8;
 
 // Les défunts. aff = caractéristique du héros qui les rend plus forts.
+// look = physique : tete ('casque', 'capuche') ou coif ('court', 'epis', 'boucles', 'queue', 'long'),
+//   habit ('armure', 'tunique', 'toge', 'robe', 'tablier'), et accessoires. p = couleurs.
 // role : tank, fleche, fronde, soin, course, chant, marteau, eclair
 const DEFUNTS = [
   { id: 'lysandre', nom: 'Lysandre', metier: 'Hoplite', rarete: 'commun', aff: 'force', role: 'tank',
     vie: 60, deg: 5, cad: .9, desc: 'Attire les ennemis sur lui et encaisse.',
-    tete: 'helm', p: { h: '#e8b23a', r: '#e5484d', c: '#f2ead2', d: '#c9803a', s: '#e8b48c' }, arme: 'lance',
+    look: { tete: 'casque', habit: 'armure', dur: true, iris: '#7a5230' },
+    p: { h: '#e8b23a', r: '#e5484d', c: '#f2ead2', d: '#c9803a', s: '#e8b48c' }, arme: 'lance',
     dit: ['J\'ai tenu une ligne toute ma vie. Ici, je tiens un banc. C\'est mieux.', 'Si tu as besoin de quelqu\'un devant, je suis devant.'] },
   { id: 'daphne', nom: 'Daphné', metier: 'Archère', rarete: 'commun', aff: 'vitesse', role: 'fleche',
     vie: 30, deg: 6, cad: .95, desc: 'Tire des flèches de loin.',
-    tete: 'hair', p: { h: '#b5542a', c: '#5cb978', d: '#2a7a55', s: '#f0c096' }, arme: 'arc',
+    look: { coif: 'queue', habit: 'tunique', iris: '#3f9a5f', sourire: true },
+    p: { h: '#b5542a', c: '#5cb978', d: '#2a7a55', s: '#f0c096' }, arme: 'arc',
     dit: ['J\'ai visé la boîte aux lettres. Le facteur a changé de tournée.', 'Respire, vise, lâche. Dans cet ordre, sinon ça pique.'] },
   { id: 'nikos', nom: 'Nikos', metier: 'Berger', rarete: 'commun', aff: 'lien', role: 'fronde',
     vie: 34, deg: 4, cad: 1.1, desc: 'Sa fronde ralentit les ennemis.',
-    tete: 'hair', p: { h: '#4a3426', c: '#d9bd86', d: '#8a5a3c', s: '#d99a6c' }, arme: 'baton',
+    look: { coif: 'boucles', habit: 'tunique', chapeau: '#ecd08a', iris: '#6b4a2a' },
+    p: { h: '#4a3426', c: '#d9bd86', d: '#8a5a3c', s: '#d99a6c' }, arme: 'baton',
     dit: ['Trois cents moutons, et jamais une réunion.', 'Un troupeau, ça avance à la vitesse du plus lent. Et ça arrive.'] },
   { id: 'theano', nom: 'Théano', metier: 'Prêtresse', rarete: 'peu_commun', aff: 'lien', role: 'soin',
     vie: 34, deg: 9, cad: 3.2, desc: 'Soigne le plus blessé de l\'équipe, toi compris.',
-    tete: 'hood', p: { h: '#ffffff', c: '#e6f3ff', d: '#ffd84a', s: '#a86f48' }, arme: 'baton',
+    look: { tete: 'capuche', habit: 'robe', iris: '#8a5a2a', sourire: true },
+    p: { h: '#eef2ff', c: '#dbe8fa', d: '#ffd84a', s: '#a86f48' }, arme: 'baton',
     dit: ['Assieds-toi deux minutes. Le monde tiendra.', 'Tu dors mieux, ces temps-ci. Ça se voit.'] },
   { id: 'kallias', nom: 'Kallias', metier: 'Coureur', rarete: 'peu_commun', aff: 'vitesse', role: 'course',
     vie: 38, deg: 4, cad: .42, desc: 'Fonce et frappe très vite.',
-    tete: 'hair', p: { h: '#17133a', c: '#f08a3c', d: '#9c4d1a', s: '#a86f48' }, arme: 'dague',
+    look: { coif: 'epis', habit: 'toge', bandeau: '#ffffff', iris: '#8a4a2a', sourire: true },
+    p: { h: '#3a2a4a', c: '#f08a3c', d: '#9c4d1a', s: '#a86f48' }, arme: 'dague',
     dit: ['Quarante-deux kilomètres pour porter un message. Et toi, tu te plains du wifi.', 'Un tour du lac ? Tranquille. Enfin, tranquille pour moi.'] },
   { id: 'melitta', nom: 'Mélitta', metier: 'Poétesse', rarete: 'peu_commun', aff: 'esprit', role: 'chant',
     vie: 32, deg: 5, cad: 1.3, desc: 'Son chant donne 20 % de dégâts en plus à l\'équipe.',
-    tete: 'hair', p: { h: '#2b1d3a', c: '#ff7fb0', d: '#a3234f', s: '#f6c9a0' }, arme: 'lyre',
+    look: { coif: 'long', habit: 'robe', fleurs: '#ff9dc4', iris: '#7a3f9a' },
+    p: { h: '#5a3466', c: '#ff7fb0', d: '#a3234f', s: '#f6c9a0' }, arme: 'lyre',
     dit: ['Je cherche une rime avec "burn-out". Rien ne va. C\'est bon signe.', 'Le silence, ici, il est presque en rythme.'] },
   { id: 'pyrrhos', nom: 'Pyrrhos', metier: 'Forgeron', rarete: 'rare', aff: 'force', role: 'marteau',
     vie: 56, deg: 13, cad: 1.7, desc: 'Son marteau frappe tous les ennemis autour de lui.',
-    tete: 'snow', p: { h: '#d9572f', w: '#8a5a3c', r: '#d9572f', c: '#6a6a80', d: '#33334a', s: '#d99a6c' }, arme: 'marteau',
+    look: { coif: 'court', habit: 'tablier', barbe: true, bandeau: '#8a5a3c', dur: true, carrure: true, iris: '#4a5a8a' },
+    p: { h: '#d9572f', r: '#d9572f', c: '#6a6a80', d: '#33334a', s: '#d99a6c' }, arme: 'marteau',
     dit: ['J\'ai réparé le portail. Et un peu cassé le mur.', 'Le fer trop chauffé casse. Les gens aussi. Va dormir.'] },
   { id: 'cassandra', nom: 'Cassandra', metier: 'Oracle', rarete: 'epique', aff: 'esprit', role: 'eclair',
     vie: 34, deg: 11, cad: 1.5, desc: 'Sa foudre rebondit sur trois ennemis.',
-    tete: 'hood', p: { h: '#7b2d8e', c: '#4a1a63', d: '#ffd84a', s: '#e6d7ff' }, arme: 'orbe',
+    look: { tete: 'capuche', habit: 'robe', bijou: true, yeux: '#1f9a98' },
+    p: { h: '#8a3aa8', c: '#5c2880', d: '#ffd84a', s: '#e6d7ff' }, arme: 'orbe',
     dit: ['Je savais que tu viendrais me parler. Je l\'avais dit, mais bon, personne n\'écoute.', 'Demain il fera beau. Tu ne me crois pas, évidemment.'] },
 ];
 
@@ -84,15 +94,15 @@ const REVES = [
 // prep = temps de préparation visible avant le coup, att = animation de l'attaque,
 // des = distance minimale du départ (en salles), poids = fréquence, haut = hauteur du dessin.
 const ENNEMIS = {
-  spartoi:  { nom: 'Spartoi', vie: 32, deg: 8, vit: 38, portee: 15, cad: 1.2, prep: .36, xp: 6, att: 'epee', des: 0, poids: 26, haut: 18, eclats: ['#f4eeda', '#d99a3c', '#241a2e'] },
-  satyre:   { nom: 'Satyre', vie: 26, deg: 6, vit: 46, portee: 28, cad: 1.8, prep: .4, xp: 6, att: 'cornes', bond: true, des: 0, poids: 20, haut: 17, eclats: ['#8a4f2c', '#d99a6c', '#2a1410'] },
-  harpie:   { nom: 'Harpie', vie: 26, deg: 7, vit: 44, portee: 36, cad: 2, prep: .42, xp: 8, att: 'serres', bond: true, vole: true, des: 1, poids: 16, haut: 27, eclats: ['#5f9ad0', '#8fc4e8', '#7b2d8e'] },
-  jarre:    { nom: 'Jarre de Pandore', vie: 48, deg: 11, vit: 30, portee: 16, cad: 1.5, prep: .42, xp: 9, att: 'maux', des: 2, poids: 12, haut: 17, eclats: ['#d9702e', '#2b1408', '#d58af2'] },
-  gorgone:  { nom: 'Gorgone', vie: 36, deg: 9, vit: 24, portee: 74, cad: 2.3, prep: .5, xp: 11, att: 'regard', tir: true, des: 2, poids: 13, haut: 20, eclats: ['#4fae3c', '#b9e08a', '#a3234f'] },
-  centaure: { nom: 'Centaure', vie: 36, deg: 8, vit: 34, portee: 84, cad: 2.5, prep: .55, xp: 11, att: 'fleche', tir: true, des: 2, poids: 11, haut: 20, eclats: ['#a5673c', '#3a2216', '#ffd84a'] },
-  cyclope:  { nom: 'Cyclope', vie: 72, deg: 12, vit: 22, portee: 24, cad: 2.3, prep: .75, xp: 17, att: 'massue', gros: true, des: 2, poids: 8, haut: 25, eclats: ['#c98a72', '#6b4a2e', '#fff'] },
+  spartoi:  { nom: 'Spartoi', vie: 32, deg: 8, vit: 38, portee: 15, cad: 1.2, prep: .36, xp: 6, att: 'epee', des: 0, poids: 26, haut: 32, eclats: ['#f4eeda', '#d99a3c', '#241a2e'] },
+  satyre:   { nom: 'Satyre', vie: 26, deg: 6, vit: 46, portee: 28, cad: 1.8, prep: .4, xp: 6, att: 'cornes', bond: true, des: 0, poids: 20, haut: 32, eclats: ['#8a4f2c', '#d99a6c', '#2a1410'] },
+  harpie:   { nom: 'Harpie', vie: 26, deg: 7, vit: 44, portee: 36, cad: 2, prep: .42, xp: 8, att: 'serres', bond: true, vole: true, des: 1, poids: 16, haut: 34, eclats: ['#5f9ad0', '#8fc4e8', '#7b2d8e'] },
+  jarre:    { nom: 'Jarre de Pandore', vie: 48, deg: 11, vit: 30, portee: 16, cad: 1.5, prep: .42, xp: 9, att: 'maux', des: 2, poids: 12, haut: 27, eclats: ['#d9702e', '#2b1408', '#d58af2'] },
+  gorgone:  { nom: 'Gorgone', vie: 36, deg: 9, vit: 24, portee: 74, cad: 2.3, prep: .5, xp: 11, att: 'regard', tir: true, des: 2, poids: 13, haut: 33, eclats: ['#4fae3c', '#b9e08a', '#a3234f'] },
+  centaure: { nom: 'Centaure', vie: 36, deg: 8, vit: 34, portee: 84, cad: 2.5, prep: .55, xp: 11, att: 'fleche', tir: true, des: 2, poids: 11, haut: 35, eclats: ['#a5673c', '#3a2216', '#ffd84a'] },
+  cyclope:  { nom: 'Cyclope', vie: 72, deg: 12, vit: 22, portee: 24, cad: 2.3, prep: .75, xp: 17, att: 'massue', gros: true, des: 2, poids: 8, haut: 42, eclats: ['#c98a72', '#6b4a2e', '#fff'] },
   // Le gardien des Enfers : un seul par donjon, dans une salle éloignée.
-  cerbere:  { nom: 'Cerbère', vie: 110, deg: 8, vit: 40, portee: 34, cad: 1.9, prep: .45, xp: 34, att: 'morsure', bond: true, feu: true, gros: true, haut: 26, eclats: ['#4a3a5e', '#e5484d', '#ffd84a'] },
+  cerbere:  { nom: 'Cerbère', vie: 110, deg: 8, vit: 40, portee: 34, cad: 1.9, prep: .45, xp: 34, att: 'morsure', bond: true, feu: true, gros: true, haut: 40, eclats: ['#4a3a5e', '#e5484d', '#ffd84a'] },
 };
 const BOSS = { nom: 'Le Minotaure', vie: 1500, deg: 24, vit: 30, xp: 90 };
 
@@ -130,7 +140,7 @@ const MAISONS = [
   { id: 'salle', nom: 'Salle de sport', aide: 'ton héros', x: 19, y: 3, mur: '#d8ecf5', toit: '#2673b8' },
   { id: 'garage', nom: 'Garage', aide: 'ton équipement', x: 16, y: 11, mur: '#d9d4c4', toit: '#56607a' },
 ];
-const DEPART = { x: 13, y: 16 };
+const DEPART = { x: 12, y: 16 };
 
 // L'intérieur de ta maison. # mur  . plancher  l lit  b bureau  t tapis  p plante  D sortie
 const INTERIEUR = [

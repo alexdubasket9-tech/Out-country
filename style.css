@@ -21,7 +21,12 @@ h1,h2,h3{font-family:var(--px);font-weight:400;line-height:1;margin:0}
 #bA{width:88px;height:88px;right:0;bottom:16px;color:var(--sun)}
 #bB{width:72px;height:72px;left:0;bottom:0}
 #bC{width:72px;height:72px;left:26px;top:0;color:#8ff3ee}
-#bC.low{opacity:.55}
+#btns button::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000a calc(var(--p,0)*1turn),#0000 0);pointer-events:none}
+#btns i{display:none;position:relative;font:400 38px/30px var(--px);color:#fff}
+#btns .attend b{display:none}#btns .attend i{display:block}#btns .attend span{opacity:.6}
+#btns .pret{animation:pret .45s ease-out}
+@keyframes pret{0%{box-shadow:0 0 0 0 #ffd84a}100%{box-shadow:0 0 0 14px #ffd84a00}}
+@media(prefers-reduced-motion:reduce){#btns .pret{animation:none}}
 #menu{grid-area:menu;justify-self:center;min-height:44px;padding:0 28px;border-radius:22px;background:var(--deep);font-weight:700}
 #goal{position:absolute;left:4px;right:4px;bottom:4px;text-align:center;font:400 18px/1.05 var(--px);color:#fff;text-shadow:1px 1px 0 var(--ink),-1px 1px 0 var(--ink),1px -1px 0 var(--ink),-1px -1px 0 var(--ink)}
 #toasts{position:absolute;left:0;right:0;top:20%;display:grid;gap:3px;justify-items:center;pointer-events:none}

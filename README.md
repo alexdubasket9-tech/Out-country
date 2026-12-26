@@ -11,6 +11,9 @@ Première version jouable :
 - le village, fait à la main, où vivent les défunts recrutés ;
 - la maison du héros, avec le lit qui sert à choisir le donjon ;
 - un donjon généré au hasard, la Grèce antique, avec son boss ;
+- 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Gorgone, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;
+- la faux spectrale du héros, qui apparaît à chaque attaque ;
+- des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s), réglables en haut de `donnees.js` ;
 - 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
 - les améliorations du héros, des défunts et de l'équipement.
 
@@ -25,7 +28,7 @@ Il n'y a rien à installer : télécharge le dossier et ouvre `index.html` dans 
 | Se déplacer | croix à l'écran | flèches |
 | Frapper, parler | A | Espace, Entrée ou J |
 | Esquiver | B | Maj ou K |
-| Réveil (relève les défunts tombés) | C | E ou L |
+| Réveil (touche le sol, relève et soigne les défunts) | C | E ou L |
 | Menu | Menu | Échap |
 
 ## Les fichiers

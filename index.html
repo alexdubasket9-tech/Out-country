@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le village des défunts</title>
+<meta name="claude:search" content="Jeu vidéo d'action vu de dessus en pixel art, dans le style Game Boy Color. On joue un nécromancien qui explore un donjon généré au hasard, recrute des défunts, bat un boss, puis revient dans un petit village pour améliorer son équipe. Mélange d'action RPG, de dungeon crawler et de collection de personnages, jouable au doigt ou au clavier.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Jersey+10&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="shell">
+  <div id="bezel"><div id="view">
+    <canvas id="cv" width="160" height="144" role="img" aria-label="Écran du jeu"></canvas>
+    <div id="goal" hidden></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="talk" hidden><b id="who"></b><p id="say"></p><span id="more" aria-hidden="true"></span></div>
+    <div id="title">
+      <h1>Le village des défunts</h1>
+      <p>Première version jouable, titre provisoire</p>
+      <button id="play" class="go">Jouer</button>
+    </div>
+  </div></div>
+  <div id="stick" aria-label="Croix de direction"><i id="knob"></i></div>
+  <div id="btns">
+    <button id="bC" aria-label="Réveil, relève les défunts tombés"><b>C</b><span>Réveil</span></button>
+    <button id="bB" aria-label="Esquive"><b>B</b><span>Esquive</span></button>
+    <button id="bA" aria-label="Frapper ou parler"><b>A</b><span id="aLab">Frapper</span></button>
+  </div>
+  <button id="menu">Menu</button>
+</main>
+<div id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="ph">
+  <div id="sheet"><header><h2 id="ph"></h2><button id="close">Fermer</button></header><div id="pb"></div></div>
+</div>
+<script src="donnees.js"></script>
+<script src="sprites.js"></script>
+<script src="jeu.js"></script>
+</body>
+</html>

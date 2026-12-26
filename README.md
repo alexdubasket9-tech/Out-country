@@ -1,0 +1,38 @@
+# Le village des défunts (titre provisoire)
+
+Jeu en pixel art façon Game Boy Color, vu de dessus : exploration de donjons générés au hasard, action RPG et collection de personnages.
+
+Une personne en burn-out quitte la grande ville pour le village de son enfance. Chaque nuit, elle part en rêve chercher les 4 valeurs du bonheur, aidée par les défunts qu'elle rencontre.
+
+## Où en est le jeu
+
+Première version jouable :
+
+- le village, fait à la main, où vivent les défunts recrutés ;
+- la maison du héros, avec le lit qui sert à choisir le donjon ;
+- un donjon généré au hasard, la Grèce antique, avec son boss ;
+- 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
+- les améliorations du héros, des défunts et de l'équipement.
+
+Pas encore construits : les 3 autres mondes (moderne, extraterrestre, post-apocalyptique enneigé), les autres défunts et la musique.
+
+## Lancer le jeu
+
+Il n'y a rien à installer : télécharge le dossier et ouvre `index.html` dans un navigateur. La partie est sauvegardée dans ce navigateur.
+
+| Action | Téléphone | Clavier |
+| --- | --- | --- |
+| Se déplacer | croix à l'écran | flèches |
+| Frapper, parler | A | Espace, Entrée ou J |
+| Esquiver | B | Maj ou K |
+| Réveil (relève les défunts tombés) | C | E ou L |
+| Menu | Menu | Échap |
+
+## Les fichiers
+
+| Fichier | Contenu |
+| --- | --- |
+| `donnees.js` | les défunts, les objets, le plan du village : ce qui se change le plus facilement |
+| `sprites.js` | les dessins en pixel art |
+| `jeu.js` | les règles, les combats, les donjons, la sauvegarde |
+| `index.html` et `style.css` | la page et son apparence |

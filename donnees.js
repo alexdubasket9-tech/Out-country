@@ -2,11 +2,15 @@
 // DONNÉES DU JEU : tout ce qui se change facilement est ici.
 // ============================================================
 
+// Temps de recharge des trois actions du héros, en secondes, et force d'un coup de faux.
+const LATENCE = { attaque: 3, reveil: 10, esquive: 4 };
+const FORCE_FAUX = 4; // chaque point de dégâts compte pour 4 : on frappe rarement, mais fort
+
 // Les 4 caractéristiques du héros.
 const STATS = {
-  force:   { nom: 'Force',   effet: '+2 dégâts au corps à corps, +4 vie' },
-  esprit:  { nom: 'Esprit',  effet: 'Réveil plus puissant, énergie plus rapide' },
-  vitesse: { nom: 'Vitesse', effet: 'Marche et frappe plus vite' },
+  force:   { nom: 'Force',   effet: '+8 dégâts par coup de faux, +4 vie' },
+  esprit:  { nom: 'Esprit',  effet: 'Réveil plus puissant : +5 dégâts, meilleurs soins' },
+  vitesse: { nom: 'Vitesse', effet: 'Marche plus vite, +5 % de dégâts par coup de faux' },
   lien:    { nom: 'Lien',    effet: '+4 % de puissance pour toute l\'équipe' },
 };
 
@@ -59,9 +63,9 @@ const DEFUNTS = [
 // Équipement : peu nombreux, les défunts restent le butin principal.
 const OBJETS = {
   baton:    { nom: 'Bâton de marche', type: 'arme', deg: 0, desc: 'Trouvé dans l\'entrée.' },
-  faucille: { nom: 'Faucille de bronze', type: 'arme', deg: 4, desc: '+4 dégâts' },
-  lance:    { nom: 'Lance fendue', type: 'arme', deg: 2, portee: 9, desc: '+2 dégâts, frappe plus loin' },
-  sceptre:  { nom: 'Sceptre d\'Hadès', type: 'arme', deg: 1, reveil: 14, desc: '+1 dégât, +14 dégâts au Réveil' },
+  faucille: { nom: 'Faucille de bronze', type: 'arme', deg: 4, desc: '+16 dégâts' },
+  lance:    { nom: 'Lance fendue', type: 'arme', deg: 2, portee: 9, desc: '+8 dégâts, frappe plus loin' },
+  sceptre:  { nom: 'Sceptre d\'Hadès', type: 'arme', deg: 1, reveil: 14, desc: '+4 dégâts, +14 dégâts au Réveil' },
   pyjama:   { nom: 'Pyjama rayé', type: 'armure', vie: 0, desc: 'Aucune défense, confort maximal.' },
   toge:     { nom: 'Toge épaisse', type: 'armure', vie: 18, desc: '+18 vie' },
   cuirasse: { nom: 'Cuirasse de bronze', type: 'armure', vie: 34, desc: '+34 vie' },

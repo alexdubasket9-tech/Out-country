@@ -61,6 +61,17 @@ const person=(d,key,dir,fr,aura)=>cache(['p',key,dir,fr,aura].join(),()=>mk(20,2
     for(const[i,j]of[[-1,0],[1,0],[0,-1],[0,1]])c.drawImage(t,i,j)}
   if(base==='u'){weapon(c,d.arme);draw(c)}else{draw(c);weapon(c,d.arme)}
 }));
+// Le Réveil : 0 = il lève les mains, 1 = à genoux, la main posée au sol. Toile de 28 x 26, pieds en (14, 23).
+const rite=(q,flip)=>cache(['rite',q,!!flip].join(),()=>mk(28,26,c=>{if(flip){c.translate(28,0);c.scale(-1,1)}
+  const p={o:'#17133a',e:q?'#8ff3ee':'#17133a',...HERO.p};
+  R(c,4,4,1,19,'#8a5a3c');R(c,0,3,5,1,'#e8eefc');R(c,-1,4,3,1,'#e8eefc');
+  if(!q){S(c,[...H.hood,...Rb],8,6,p);for(const x of[6,20]){R(c,x-1,5,4,10,p.o);R(c,x,6,2,8,p.c);R(c,x,4,2,3,p.s)}R(c,11,0,6,5,'#5fe0d8');R(c,12,1,4,3,'#fff');return}
+  const bas=['..occcccco....','.occcccccco...','.occdccdccco..','occccccccccco.','occccccccccccco','ooooooooooooooo'];
+  S(c,bas,6,18,p);S(c,H.hood,9,11,p);
+  R(c,18,17,5,4,p.o);R(c,18,18,4,2,p.c);R(c,21,19,4,4,p.o);R(c,21,20,2,2,p.c);R(c,22,21,3,2,p.s)}));
+// Main de squelette qui sort de terre.
+const MAIN=['w.w.w','w.w.w','wwwww','.www.','.www.','..w..','..w..','..w..'];
+const mainOs=(c,x,y,h)=>S(c,MAIN.slice(0,h),x-2,y-h,{w:'#dffcff'});
 const white=(img,k,col='#fff')=>cache('w'+k+col,()=>mk(img.width,img.height,c=>{c.drawImage(img,0,0);c.globalCompositeOperation='source-in';R(c,0,0,99,99,col)}));
 
 // Rotation au pixel près (aucun flou) autour du point (px, py). L'image tournée est centrée dans une toile de 72 x 72.
@@ -211,5 +222,5 @@ const pillar=(c,x,y)=>{R(c,x+1,y+12,14,4,'#0003');col(c,x+3,y-9,24)};
 const grave=(c,x,y,done)=>{R(c,x+1,y+13,14,3,'#0003');R(c,x+2,y-1,12,15,'#17133a');R(c,x+3,y,10,13,done?'#8b8799':'#e9e4f5');R(c,x+5,y+3,6,1,'#17133a');R(c,x+7,y+2,2,6,done?'#5f5a70':'#5b3fc4');R(c,x+3,y+11,10,2,'#7fae5a');};
 const chest=(c,x,y,open)=>{R(c,x+1,y+3,14,12,'#17133a');R(c,x+2,y+4,12,5,open?'#17133a':'#c4844f');R(c,x+2,y+9,12,5,'#a5673c');R(c,x+7,y+7,2,4,'#ffd84a');if(open)R(c,x+2,y+1,12,3,'#c4844f')};
 const bed=(c,x,y)=>{R(c,x,y,16,16,'#17133a');R(c,x+1,y+1,14,14,'#fff');R(c,x+3,y+2,10,4,'#dfe6ff');R(c,x+1,y+8,14,7,'#d93b72')};
-return {R,T,F,heart,star,soul,tree,bio,stars,mk,person,HERO,HERO_FRAPPE,white,enemy,boss,faux,hache,house,grass,vtile,prop,itile,drawInterior,dtile,pillar,grave,chest,bed,rng};
+return {R,T,F,heart,star,soul,tree,bio,stars,mk,person,HERO,HERO_FRAPPE,white,enemy,boss,faux,hache,rite,mainOs,house,grass,vtile,prop,itile,drawInterior,dtile,pillar,grave,chest,bed,rng};
 })();

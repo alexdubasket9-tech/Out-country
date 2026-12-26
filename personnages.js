@@ -21,39 +21,50 @@ const ARMES = {
   orbe: P => { P.e(26, 17, 3.2, 3.2, '#6fe6e0', { brille: 1 }); P.p(25, 15, '#ffffff'); P.p(24, 16, '#ffffff'); P.p(27, 12, '#b8fff8'); P.p(23, 21, '#b8fff8'); },
 };
 
-// Un petit personnage de 32 x 36, pieds en (16, 32). dir : d face, u dos, r profil. fr : 0 debout, 1 et 2 marche.
+// Un petit personnage de 32 x 36, pieds en (16, 32). dir : d face, u dos, r profil.
+// fr = l'allure et l'image : r0 r1 repos (il respire), m0 à m7 marche, c0 à c7 course, d0 d1 esquive, g glissade de fin.
+// Un pied décrit une boucle : il recule au sol pendant une moitié du cycle, puis revient en l'air.
+const ALLURE = { m: { pas: 3.4, leve: 1.8, bras: 2.4, haut: [0, 0, -1, -1] }, c: { pas: 5, leve: 3.6, bras: 3.8, haut: [0, -1, -2, -1] } };
 const petit = (P, d, dir, fr) => {
-  const c = d.p, L = d.look || {}, b = fr ? -1 : 0, cote = dir === 'r', dos = dir === 'u', robe = L.habit === 'robe', manche = L.habit === 'armure' || L.habit === 'toge' || L.habit === 'tablier' ? c.s : c.c;
-  const cuir = L.habit === 'armure' ? '#c98a3a' : '#6b4030', cap = L.tete === 'capuche', sol = 31;
-  if (dos && d.arme) ARMES[d.arme](P);
-  // longs cheveux, dessous
-  if (L.coif === 'long' && !dos) cote ? P.m(12.5, 12 + b, 11, 23 + b, 3.4, 2, c.h) : (P.m(10.5, 13 + b, 10.5, 23 + b, 2.2, 1.6, c.h), P.m(21.5, 13 + b, 21.5, 23 + b, 2.2, 1.6, c.h));
-  if (L.coif === 'queue' && cote) P.m(10.5, 11 + b, 8, 19 + b + (fr === 1), 2.4, 1.2, c.h);
-  if (L.cape && !dos) P.t([[11, 19 + b], [21, 19 + b], [23, 30], [9, 30]], c.r || c.d, { ton: 2 });
-  // jambes
-  if (!robe) { const j = L.habit === 'toge' || L.habit === 'armure' || L.habit === 'tunique' ? c.s : c.d;
-    const jambe = (x, y, av) => { P.m(x, 26 + b, x + av, y - 1.4, 1.7, 1.4, j); P.e(x + av + (cote ? .7 : 0), y - .6, cote ? 2.3 : 1.9, 1.4, cuir); };
-    if (cote) { jambe(16.4, sol - (fr === 2 ? .6 : 0), fr === 1 ? -3 : fr === 2 ? 2.6 : -.8); jambe(15.8, sol - (fr === 1 ? .6 : 0), fr === 1 ? 2.8 : fr === 2 ? -3 : .8); }
-    else { jambe(13.6, sol - (fr === 2 ? 2 : 0), 0); jambe(18.4, sol - (fr === 1 ? 2 : 0), 0); } }
-  // bras arrière, corps, bras avant
-  const bal = fr === 1 ? 1 : fr === 2 ? -1 : 0, main = c.s;
+  const c = d.p, L = d.look || {}, cote = dir === 'r', dos = dir === 'u', robe = L.habit === 'robe', manche = L.habit === 'armure' || L.habit === 'toge' || L.habit === 'tablier' ? c.s : c.c;
+  const genre = fr ? fr[0] : 'r', n = +(fr || 'r0')[1] || 0, A = ALLURE[genre], f = n / 8 * 6.2832, court = genre === 'c', dash = genre === 'd', gliss = genre === 'g', vent = court ? 1 : dash ? 1.6 : genre === 'm' ? .4 : 0, onde = A ? Math.sin(f * 2) : dash ? (n ? 1 : -1) : 0;
+  const b = A ? A.haut[n % 4] : dash ? (cote ? 3 : 4) : gliss ? 1 : n ? 1 : 0, sol = 31, cuir = L.habit === 'armure' ? '#c98a3a' : '#6b4030', main = c.s, pousse = cote ? (dash ? 4 : court ? 1 : gliss ? -1 : 0) : 0;
+  const pied = q => A ? [Math.cos(f + q) * A.pas, Math.max(0, -Math.sin(f + q)) * A.leve] : dash ? (q ? [n ? -7 : -5, n ? 2.4 : 0] : [n ? -3 : 4, n ? .8 : 0]) : gliss ? (q ? [-4, 0] : [5, 0]) : q ? [-.8, 0] : [.8, 0];
+  const arme = () => { if (!d.arme) return; if (dash) { if (d.arme === 'faux' && cote) { P.m(27, 27, 4, 21, .9, .9, BOIS); P.t([[5, 18], [1.6, 20], [1.4, 25], [4, 30], [4.4, 25], [7, 21]], '#d5defa', { n: [-.4, -.4] }); } else if (d.arme === 'faux') { P.m(29, 25, 5, 14, .9, .9, BOIS); P.t([[6, 16], [2, 14], [.6, 8.5], [3, 3.5], [3.6, 9], [7.4, 13]], '#d5defa', { n: [-.4, -.4] }); } else { P.oy = b; ARMES[d.arme](P); P.oy = 0; } return; }
+    const x = A && cote ? Math.round(Math.cos(f) * .9) : 0; P.ox = pousse + x; P.oy = b; ARMES[d.arme](P); if (!dos && ['lance', 'baton', 'marteau', 'faux'].includes(d.arme)) P.e(24.6, 23.6, 1.5, 1.5, main); P.ox = P.oy = 0; };
+  const derriere = dos || (dash && !cote && d.arme === 'faux'); // de face, il plonge avec la faux dans le dos
+  if (derriere) arme();
+  P.ox = pousse;
+  // ce qui flotte derrière : longs cheveux, queue de cheval, écharpe
+  if (L.coif === 'long' && !dos) cote ? P.m(12.5, 12 + b, 11 - vent * 3, 23 + b - vent * 2 + onde * vent, 3.4, 2, c.h) : (P.m(10.5, 13 + b, 10.5 + onde * vent, 23 + b - vent, 2.2, 1.6, c.h), P.m(21.5, 13 + b, 21.5 + onde * vent, 23 + b - vent, 2.2, 1.6, c.h));
+  if (L.coif === 'queue' && cote) P.m(10.5, 11 + b, 8 - vent * 2, 19 + b - vent * 3 + onde, 2.4, 1.2, c.h);
+  if (L.echarpe && !dos && !cote && vent > .5) for (const s of dash ? [-1, 1] : [1]) P.m(16 + s * 3, 19 + b, 16 + s * 8.6, 16.6 + b + onde * 1.2, 1.4, 1, c.d);
+  // jambes ; sous une robe on ne voit que les pieds
+  const j = L.habit === 'toge' || L.habit === 'armure' || L.habit === 'tunique' ? c.s : c.d;
+  const jambe = (x, q) => { const [av, h] = pied(q); if (cote) { P.ox = 0; const X = x + av, Y = sol - h, gx = (x + pousse + X) / 2 + (h > .4 ? 1.2 : .2); P.m(x + pousse, 26 + b, gx, 28.4 + b * .5 - h * .3, 1.7, 1.6, robe ? cuir : j); P.m(gx, 28.4 + b * .5 - h * .3, X, Y - 1.4, 1.6, 1.4, robe ? cuir : j); P.e(X + .7, Y - .6, 2.3, 1.4, cuir, { trait: 1 }); P.ox = pousse; }
+    else { const Y = sol - h * .8 + (A ? av * .16 : dash ? -h : 0), X = x + (gliss ? (x < 16 ? -1.4 : 1.4) : 0); P.m(x, 26 + b, X, Y - 1.4, 1.7, 1.4, robe ? cuir : j); P.e(X, Y - .6, 1.9, 1.4, cuir); } };
+  if (cote) { jambe(16.4, Math.PI); jambe(15.8, 0); } else { jambe(13.6, 0); jambe(18.4, Math.PI); }
+  // bras arrière, corps, bras avant : chaque bras part à l'opposé de sa jambe
   const bras = (x, y, x2, y2) => { P.m(x, y, x2, y2, 1.9, 1.5, manche, { trait: 1 }); P.e(x2, y2 + .9, 1.5, 1.4, main); };
-  if (cote) bras(17, 20 + b, 18.4 - bal * 2.4, 24.6 + b);
-  const bas = robe ? 31.4 : 27.6 + b, e = robe ? (fr ? .8 : 0) : 0;
-  const tronc = cote ? [[12.6, 18 + b], [19, 18 + b], [19.8, 23 + b], [(robe ? 21.6 : 20) + (fr === 1 ? e : 0), bas], [(robe ? 10.2 : 11.8) - (fr === 2 ? e : 0), bas], [12, 23 + b]] : [[11.6, 18 + b], [20.4, 18 + b], [20.4, 23 + b], [robe ? 23.4 : 21.4, bas], [robe ? 8.6 : 10.6, bas], [11.6, 23 + b]];
-  P.t(tronc, c.c, { trait: 1 });
+  const bal = A ? Math.cos(f) * A.bras : 0, plie = court ? 1.6 : 0;
+  if (cote) d.arme ? bras(17, 20 + b, 23.4, 22.8 + b) : bras(17, 20 + b, 17.6 + bal, 24.6 + b - plie);
+  const bas = robe ? (dash ? 28.4 : 28.9) : 27.6 + b, h = A ? Math.cos(f) * .7 : 0, r = robe && A ? 1.2 + vent : 0;
+  P.t(cote ? [[12.6, 18 + b], [19, 18 + b], [19.8, 23 + b], [(robe ? 20.8 : 20) + r * .5 - (dash ? 5 : 0), bas], [(robe ? 11 : 11.8) - r - (dash ? 6 : 0), bas - (dash ? 1.4 : 0)], [12, 23 + b]] : [[11.6, 18 + b], [20.4, 18 + b], [20.4, 23 + b], [(robe ? 23 : 21.4) + h + (dash ? 1.4 : 0), bas], [(robe ? 9 : 10.6) + h - (dash ? 1.4 : 0), bas], [11.6, 23 + b]], c.c, { trait: 1 });
   const sur = (pts, k, o) => P.t(pts, k, { sur: 1, ...o });
-  if (robe) { sur([[8, 30], [24, 30], [24, 32], [8, 32]], c.d); P.l(cote ? 17 : 14, 25 + b, cote ? 18 : 13, 29, rampe(c.c)[2]); P.l(cote ? 14 : 18, 25 + b, cote ? 13 : 19, 29, rampe(c.c)[1]); }
-  if (L.habit === 'armure') { sur([[10, 18 + b], [22, 18 + b], [22, 23 + b], [10, 23 + b]], OR, { lum: .05 }); if (!dos) { P.l(13, 21 + b, 15, 21 + b, '#a8691f'); P.l(17, 21 + b, 19, 21 + b, '#a8691f'); } for (let x = 11; x < 22; x += 2) P.l(x, 24.2 + b, x, 27 + b, rampe(c.r)[x % 4 === 3 ? 3 : 2]); P.l(11, 23 + b, 20, 23 + b, '#7d3a2a'); }
+  if (robe) { P.forme(0, 26, 32, 32, (x, y) => y > bas - 1.9 && y < bas + .4 && x > (cote ? 8 : 7) - (dash ? 6 : 0) ? [(x - 16) / 12, 0] : null, c.d, { sur: 1 }); P.l(cote ? 17 : 14, 25 + b, (cote ? 18 : 13) + h, bas - 3, rampe(c.c)[2]); P.l(cote ? 14 : 18, 25 + b, (cote ? 13 : 19) + h, bas - 3, rampe(c.c)[1]); }
+  if (L.habit === 'armure') { sur([[10, 18 + b], [22, 18 + b], [22, 23 + b], [10, 23 + b]], OR, { lum: .05 }); if (!dos) { P.l(13, 21 + b, 15, 21 + b, '#a8691f'); P.l(17, 21 + b, 19, 21 + b, '#a8691f'); } for (let x = 11; x < 22; x += 2) P.l(x, 24.2 + b, x + h, 27 + b, rampe(c.r)[x % 4 === 3 ? 3 : 2]); P.l(11, 23 + b, 20, 23 + b, '#7d3a2a'); }
   else if (L.habit === 'toge') { sur([[10, 17 + b], [14, 17 + b], [22, 26 + b], [22, 28 + b], [18, 28 + b]], c.d); }
-  else if (L.habit === 'tablier') { sur([[12, 20 + b], [20, 20 + b], [21, 29], [11, 29]], c.d); P.l(13, 18 + b, 13, 20 + b, rampe(c.d)[1]); P.l(18, 18 + b, 18, 20 + b, rampe(c.d)[1]); }
+  else if (L.habit === 'tablier') { sur([[12, 20 + b], [20, 20 + b], [21, 29 + b], [11, 29 + b]], c.d); P.l(13, 18 + b, 13, 20 + b, rampe(c.d)[1]); P.l(18, 18 + b, 18, 20 + b, rampe(c.d)[1]); }
   else P.l(cote ? 12 : 11.6, 23 + b, cote ? 19 : 20, 23 + b, robe ? OR : rampe(c.d)[2]);
-  if (cote) bras(14.6, 20 + b, 15 + bal * 2.6 + (d.arme ? 1.5 : 0), 24.8 + b); else { bras(10.8, 20 + b, 9.8, 24 + b + bal); bras(21.2, 20 + b, 22.6, 24 + b - bal); }
-  if (L.echarpe) { P.m(12.4, 18.6 + b, 19.6, 18.6 + b, 1.6, 1.6, c.d, { trait: 1 }); if (dos || cote) P.m(cote ? 11.6 : 19, 19 + b, cote ? 9 - (fr ? 1 : 0) : 20, 25 + b + (fr === 1), 1.4, 1.2, c.d, { trait: 1 }); }
-  tete(P, d, dir, b);
-  if (!dos && d.arme) ARMES[d.arme](P);
-  if (!dos && d.arme && ['lance', 'baton', 'marteau', 'faux'].includes(d.arme)) P.e(24.6, 23.6, 1.5, 1.5, main);
-  if (d.arme === 'lance') { const x = cote ? 14 : dos ? 21 : 9; if (!dos) { P.e(x, 23.5, cote ? 4.2 : 4.6, 5, c.r, { trait: 1 }); P.e(x, 23.5, 2.8, 3.2, OR); P.p(x - .5, 23, '#fff6cf'); } }
+  if (dash) { if (cote) bras(14.6, 20 + b, 9, 21.6 + b); else { bras(10.8, 20 + b, 6.6, 21.4 + b); bras(21.2, 20 + b, d.arme ? 23.4 : 25.4, 21.6 + b); } }
+  else if (cote) bras(14.6, 20 + b, 15.4 - bal * 1.15, 24.8 + b - plie - Math.abs(bal) * .25);
+  else { const g = A ? Math.cos(f) * (court ? 2 : 1.3) : 0; bras(10.8, 20 + b, 9.8 + plie * .4, 24 + b - plie * .8 + g); bras(21.2, 20 + b, 22.6, 24 + b - (d.arme ? 0 : plie * .8 + g)); }
+  if (L.echarpe) { P.m(12.4, 18.6 + b, 19.6, 18.6 + b, 1.6, 1.6, c.d, { trait: 1 }); const t = { trait: 1 };
+    if (cote) { const x = 9 - vent * 3.4, y = 25 + b - vent * 5; P.m(11.6, 19 + b, (11.6 + x) / 2, (19 + b + y) / 2 + onde * .8, 1.5, 1.4, c.d, t); P.m((11.6 + x) / 2, (19 + b + y) / 2 + onde * .8, x, y - onde * 1.1, 1.4, 1.1, c.d); }
+    if (dos) P.m(19, 19 + b, 20 + vent + onde * .8, 25 + b - vent * 1.6, 1.4, 1.2, c.d, t); }
+  tete(P, d, dir, b); P.ox = 0;
+  if (!derriere) arme();
+  if (d.arme === 'lance') { P.oy = b; P.ox = pousse; const x = cote ? 14 : 9; if (!dos) { P.e(x, 23.5, cote ? 4.2 : 4.6, 5, c.r, { trait: 1 }); P.e(x, 23.5, 2.8, 3.2, OR); P.p(x - .5, 23, '#fff6cf'); } P.ox = P.oy = 0; }
 };
 const tete = (P, d, dir, b) => {
   const c = d.p, L = d.look || {}, cote = dir === 'r', dos = dir === 'u', y = 12.6 + b, x = cote ? 16.4 : 16, O = '#2a1836', B = '#ffffff', H = rampe(c.h);

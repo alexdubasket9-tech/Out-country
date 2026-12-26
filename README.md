@@ -17,6 +17,7 @@ Première version jouable :
 - 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;
+- des déplacements fluides : marche et course en 8 images, au rythme de la vitesse réelle de chaque personnage, et une animation de plongeon à l'esquive ;
 - les améliorations du héros, des défunts et de l'équipement.
 
 Pas encore construits : les 3 autres mondes (moderne, extraterrestre, post-apocalyptique enneigé), les autres défunts et la musique.

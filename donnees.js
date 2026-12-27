@@ -31,7 +31,7 @@ const PAR_POINT = {
   soin: .04,          // Esprit : +4 % de soins aux invocations (x3 à 50 points)
   soinHeros: 1,       // Esprit : le Réveil rend SOIN_HEROS point de vie au héros, +1 par point (51 à 50 points)
   releve: .008,       // Esprit : une invocation relevée revient avec 60 % de sa vie, puis 100 % à 50 points
-  lien: .06,          // chaque défunt gagne 6 % de force par point dans la caractéristique à laquelle il est lié (aff)
+  lien: .06,          // chaque invocation gagne 6 % de force par point dans la caractéristique à laquelle il est lié (aff)
 };
 // Invocateur : points à dépenser pour emmener 1, 2, 3... 8 invocations en rêve.
 const PALIERS_INVOCATEUR = [0, 5, 13, 20, 28, 35, 43, 50];
@@ -44,59 +44,114 @@ const STATS = {
 
 const RARETES = {
   commun:     { nom: 'Commun',     c: '#c9c4d8' },
-  peu_commun: { nom: 'Peu commun', c: '#5cd97e' },
   rare:       { nom: 'Rare',       c: '#4db0f5' },
   epique:     { nom: 'Épique',     c: '#d58af2' },
+  legendaire: { nom: 'Légendaire', c: '#ffa53c' },
 };
 const TOTAL_DEFUNTS = 85;   // la collection complète visée
 const MAX_EQUIPE = PALIERS_INVOCATEUR.length; // 8
 
-// Les défunts. aff = caractéristique du héros qui les rend plus forts.
+// Les 3 classes d'invocations.
+const CLASSES = {
+  force:    { nom: 'Force',    c: '#ff8a6a', dit: 'Du corps à corps, en première ligne.' },
+  vagabond: { nom: 'Vagabond', c: '#7dd87a', dit: 'Des coups rapides, de loin ou dans le dos.' },
+  magicien: { nom: 'Magicien', c: '#b9a0ff', dit: 'Des éléments à distance, ou la lumière au corps à corps.' },
+};
+// Bonus et malus d'une invocation, en part de la valeur de base : .15 = +15 %, -.2 = -20 %.
+const TRAITS = {
+  vie: 'vie', att: 'dégâts', def: 'défense', rythme: 'vitesse d\'attaque', marche: 'vitesse de déplacement', crit: 'de chances de coup critique', dos: 'dégâts dans le dos',
+};
+const CRITIQUE = 1.8; // un coup critique fait 1,8 fois les dégâts
+// Réglages des attaques et des capacités spéciales. Les durées sont en secondes.
+const POUVOIRS = {
+  gants: { nombre: 3, force: .45 },                        // boxeur : les gants qui partent, et leur part des dégâts du coup
+  boue: { duree: 5, lenteur: .5, boss: .75 },              // mercenaire : vitesse (marche et attaque) des ennemis dans la boue
+  arbalete: { parNiveau: .04, mini: 2 },                   // arbalétrier : recharge de 4 s, -0,04 s par niveau, jamais moins de 2 s
+  pieges: { rate: .1, degats: .15, bombe: 1.6, filet: 3, filetBoss: 1.5, tourelle: 5, cadence: .45, fleche: .28 }, // poseur de pièges : rate = 1 piège sur 10 le blesse, de 15 % de sa vie
+  sort: { chance: .3, chanceNiveau: .01, chanceMax: .75, duree: 2, dureeNiveau: .05, dureeMax: 6, force: .16 }, // sorcier : dégâts continus, force = part des dégâts toutes les demi-secondes
+  sang: { cout: .15, duree: 5, recharge: 10, degats: .5, portee: 1.5 }, // mage noir : l'épée de sang
+  vol: .6,                                                 // nécromancien : part des dégâts rendue en vie
+  zombies: { nombre: 3, recharge: 15, vie: 14, deg: 2.4, cad: .45 },
+  rayons: { nombre: 3, force: .7 },                        // Marc Aurèle : ses rayons de lumière
+  discours: { duree: 5, recharge: 20, rayon: 85 },         // Marc Aurèle : tous les ennemis proches sont figés
+};
+
+// Les invocations. classe et rarete : voir plus haut. aff = caractéristique du héros qui la rend plus forte.
+// vie, deg = valeurs de base, cad = secondes entre deux attaques, por = portée, loin = elle garde ses distances, mod = bonus et malus.
 // look = physique : tete ('casque', 'capuche') ou coif ('court', 'epis', 'boucles', 'queue', 'long'),
-//   habit ('armure', 'tunique', 'toge', 'robe', 'tablier'), et accessoires. p = couleurs.
-// role : tank, fleche, fronde, soin, course, chant, marteau, eclair
+//   habit ('armure', 'tunique', 'toge', 'robe', 'tablier', 'pagne', 'bouffon'), et accessoires. p = couleurs.
 const DEFUNTS = [
-  { id: 'lysandre', nom: 'Lysandre', metier: 'Hoplite', rarete: 'commun', aff: 'vitalite', role: 'tank',
-    vie: 60, deg: 5, cad: .9, desc: 'Attire les ennemis sur lui et encaisse.',
-    look: { tete: 'casque', habit: 'armure', dur: true, iris: '#7a5230' },
+  // ---- Force ----
+  { id: 'guerrier', nom: 'Guerrier', classe: 'force', rarete: 'commun', aff: 'vitalite',
+    vie: 72, deg: 7.5, cad: .95, por: 25, mod: { def: .15 }, desc: 'Pique droit devant avec sa lance, bien à l\'abri derrière son bouclier.',
+    look: { tete: 'casque', habit: 'armure', bouclier: ['#e5484d', '#f2b93a'], dur: true, iris: '#7a5230' },
     p: { h: '#e8b23a', r: '#e5484d', c: '#f2ead2', d: '#c9803a', s: '#e8b48c' }, arme: 'lance',
     dit: ['J\'ai tenu une ligne toute ma vie. Ici, je tiens un banc. C\'est mieux.', 'Si tu as besoin de quelqu\'un devant, je suis devant.'] },
-  { id: 'daphne', nom: 'Daphné', metier: 'Archère', rarete: 'commun', aff: 'puissance', role: 'fleche',
-    vie: 30, deg: 6, cad: .95, desc: 'Tire des flèches de loin.',
-    look: { coif: 'queue', habit: 'tunique', iris: '#3f9a5f', sourire: true },
+  { id: 'barbare', nom: 'Barbare', classe: 'force', rarete: 'commun', aff: 'puissance',
+    vie: 62, deg: 8.2, cad: .95, por: 17, mod: { att: .15 }, desc: 'Une hache dans chaque main, qu\'il croise au corps à corps.',
+    look: { coif: 'epis', habit: 'pagne', barbe: true, fourrure: '#8a6a4c', bandeau: '#8f2f2f', dur: true, carrure: true, iris: '#4a5a3a' },
+    p: { h: '#5a3420', r: '#5a3420', c: '#7a5232', d: '#3f2a20', s: '#d99a6c' }, arme: 'haches',
+    dit: ['Une hache, c\'est bien. Deux, c\'est l\'équilibre.', 'J\'ai fendu du bois pour tout le village. Et une table. Pardon pour la table.'] },
+  { id: 'boxeur', nom: 'Boxeur', classe: 'force', rarete: 'rare', aff: 'puissance',
+    vie: 58, deg: 10, cad: 1.35, por: 19, mod: { att: .2, crit: .12, def: -.1 }, desc: 'Trois gants surgissent, cognent, puis filent dans trois directions.',
+    look: { coif: 'court', habit: 'pagne', gants: '#e0343c', bandeau: '#ffffff', dur: true, carrure: true, iris: '#5a3a24' },
+    p: { h: '#2e2230', c: '#f2ead2', d: '#e0343c', s: '#c98458' }, arme: 'gants',
+    dit: ['Garde haute, souffle bas. Ça marche aussi pour les lundis.', 'J\'ai boxé un olivier. Il a gagné aux points.'] },
+  { id: 'mercenaire', nom: 'Mercenaire', classe: 'force', rarete: 'epique', aff: 'vitalite',
+    vie: 62, deg: 17, cad: 1.8, por: 36, mod: { vie: .15, att: .1, rythme: -.2 }, desc: 'Son espadon fend le sol sur toute sa longueur et laisse 5 secondes de boue, qui ralentit les pas et les coups des ennemis.',
+    look: { coif: 'court', habit: 'armure', metal: '#c98f4a', cape: '#8a4f2c', barbe: true, bandeau: '#6f7a3a', dur: true, carrure: true, iris: '#6a5a2a' },
+    p: { h: '#6a5238', r: '#6a5238', c: '#a8794a', d: '#5a4030', s: '#d99a6c' }, arme: 'espadon',
+    dit: ['On me payait pour partir en guerre. Personne ne m\'avait jamais payé pour rester.', 'La terre, tu la frappes, elle répond. Lentement, mais elle répond.'] },
+  { id: 'marc', nom: 'Marc Aurèle', classe: 'force', rarete: 'legendaire', aff: 'invocateur',
+    vie: 66, deg: 11, cad: 1.2, por: 88, loin: true, mod: { att: .35 }, desc: 'Son épée tire trois rayons de lumière. Toutes les 20 secondes, son discours fige les ennemis autour de lui pendant 5 secondes.',
+    look: { coif: 'boucles', habit: 'toge', barbe: true, laurier: true, cape: '#7a2440', iris: '#5a4028' },
+    p: { h: '#7a5638', r: '#80603f', c: '#f6f0e2', d: '#8f2a4c', s: '#e6b48c' }, arme: 'glaive',
+    dit: ['Tu as du pouvoir sur ton esprit, pas sur les événements. Et encore moins sur la poule du voisin.', 'J\'ai gouverné un empire. Ce banc me demande moins, et me rend plus.'] },
+  // ---- Vagabond ----
+  { id: 'assassin', nom: 'Assassin', classe: 'vagabond', rarete: 'commun', aff: 'puissance',
+    vie: 46, deg: 6, cad: .7, por: 15, mod: { dos: .6 }, desc: 'Se glisse derrière les ennemis et frappe avec ses deux dagues.',
+    look: { tete: 'capuche', habit: 'tunique', voile: true, cape: '#cfd2dc', dur: true, iris: '#4a5a6a' },
+    p: { h: '#eceef4', c: '#e4e6ee', d: '#b3283a', s: '#d9a27c' }, arme: 'dagues',
+    dit: ['Tu ne m\'as pas vu arriver. C\'est normal. Tu ne regardais pas non plus.', 'Je prends toujours le toit. La porte, c\'est d\'un banal.'] },
+  { id: 'archer', nom: 'Archer', classe: 'vagabond', rarete: 'commun', aff: 'puissance',
+    vie: 38, deg: 9, cad: .95, por: 92, loin: true, mod: { def: -.2 }, desc: 'Tire flèche sur flèche, de loin et sans pause.',
+    look: { coif: 'queue', habit: 'tunique', carquois: true, laurier: true, iris: '#3f9a5f', sourire: true },
     p: { h: '#b5542a', c: '#5cb978', d: '#2a7a55', s: '#f0c096' }, arme: 'arc',
     dit: ['J\'ai visé la boîte aux lettres. Le facteur a changé de tournée.', 'Respire, vise, lâche. Dans cet ordre, sinon ça pique.'] },
-  { id: 'nikos', nom: 'Nikos', metier: 'Berger', rarete: 'commun', aff: 'invocateur', role: 'fronde',
-    vie: 34, deg: 4, cad: 1.1, desc: 'Sa fronde ralentit les ennemis.',
-    look: { coif: 'boucles', habit: 'tunique', chapeau: '#ecd08a', iris: '#6b4a2a' },
-    p: { h: '#4a3426', c: '#d9bd86', d: '#8a5a3c', s: '#d99a6c' }, arme: 'baton',
-    dit: ['Trois cents moutons, et jamais une réunion.', 'Un troupeau, ça avance à la vitesse du plus lent. Et ça arrive.'] },
-  { id: 'theano', nom: 'Théano', metier: 'Prêtresse', rarete: 'peu_commun', aff: 'invocateur', role: 'soin',
-    vie: 34, deg: 9, cad: 3.2, desc: 'Soigne le plus blessé de l\'équipe, toi compris.',
-    look: { tete: 'capuche', habit: 'robe', iris: '#8a5a2a', sourire: true },
-    p: { h: '#eef2ff', c: '#dbe8fa', d: '#ffd84a', s: '#a86f48' }, arme: 'baton',
-    dit: ['Assieds-toi deux minutes. Le monde tiendra.', 'Tu dors mieux, ces temps-ci. Ça se voit.'] },
-  { id: 'kallias', nom: 'Kallias', metier: 'Coureur', rarete: 'peu_commun', aff: 'vitalite', role: 'course',
-    vie: 38, deg: 4, cad: .42, desc: 'Fonce et frappe très vite.',
-    look: { coif: 'epis', habit: 'toge', bandeau: '#ffffff', iris: '#8a4a2a', sourire: true },
-    p: { h: '#3a2a4a', c: '#f08a3c', d: '#9c4d1a', s: '#a86f48' }, arme: 'dague',
-    dit: ['Quarante-deux kilomètres pour porter un message. Et toi, tu te plains du wifi.', 'Un tour du lac ? Tranquille. Enfin, tranquille pour moi.'] },
-  { id: 'melitta', nom: 'Mélitta', metier: 'Poétesse', rarete: 'peu_commun', aff: 'esprit', role: 'chant',
-    vie: 32, deg: 5, cad: 1.3, desc: 'Son chant donne 20 % de dégâts en plus à l\'équipe.',
-    look: { coif: 'long', habit: 'robe', fleurs: '#ff9dc4', iris: '#7a3f9a' },
-    p: { h: '#5a3466', c: '#ff7fb0', d: '#a3234f', s: '#f6c9a0' }, arme: 'lyre',
-    dit: ['Je cherche une rime avec "burn-out". Rien ne va. C\'est bon signe.', 'Le silence, ici, il est presque en rythme.'] },
-  { id: 'pyrrhos', nom: 'Pyrrhos', metier: 'Forgeron', rarete: 'rare', aff: 'puissance', role: 'marteau',
-    vie: 56, deg: 13, cad: 1.7, desc: 'Son marteau frappe tous les ennemis autour de lui.',
-    look: { coif: 'court', habit: 'tablier', barbe: true, bandeau: '#8a5a3c', dur: true, carrure: true, iris: '#4a5a8a' },
-    p: { h: '#d9572f', r: '#d9572f', c: '#6a6a80', d: '#33334a', s: '#d99a6c' }, arme: 'marteau',
-    dit: ['J\'ai réparé le portail. Et un peu cassé le mur.', 'Le fer trop chauffé casse. Les gens aussi. Va dormir.'] },
-  { id: 'cassandra', nom: 'Cassandra', metier: 'Oracle', rarete: 'epique', aff: 'esprit', role: 'eclair',
-    vie: 34, deg: 11, cad: 1.5, desc: 'Sa foudre rebondit sur trois ennemis.',
-    look: { tete: 'capuche', habit: 'robe', bijou: true, yeux: '#1f9a98' },
-    p: { h: '#8a3aa8', c: '#5c2880', d: '#ffd84a', s: '#e6d7ff' }, arme: 'orbe',
-    dit: ['Je savais que tu viendrais me parler. Je l\'avais dit, mais bon, personne n\'écoute.', 'Demain il fera beau. Tu ne me crois pas, évidemment.'] },
+  { id: 'arbaletrier', nom: 'Arbalétrier', classe: 'vagabond', rarete: 'rare', aff: 'vitalite',
+    vie: 46, deg: 27, cad: 4, por: 108, loin: true, mod: { att: .15, def: .1 }, desc: 'Un énorme carreau traverse tous les ennemis jusqu\'au bord de l\'écran. Il recharge 4 secondes, un peu moins à chaque niveau.',
+    look: { coif: 'court', habit: 'armure', metal: '#8fa0b8', lourd: true, cape: '#2f6a50', dur: true, iris: '#3f7a5a' },
+    p: { h: '#8a5a34', r: '#2f6a50', c: '#5a6a80', d: '#3a4658', s: '#e2ac84' }, arme: 'arbalete',
+    dit: ['Quatre secondes pour recharger. C\'est le temps qu\'il faut pour bien y penser.', 'Un seul carreau, mais on s\'en souvient.'] },
+  { id: 'poseur', nom: 'Poseur de pièges', classe: 'vagabond', rarete: 'epique', aff: 'invocateur',
+    vie: 42, deg: 20, cad: 3, por: 110, loin: true, mod: { marche: .3, def: -.3 }, desc: 'Court n\'importe où et sème des bombes, des filets et des tourelles à flèches. Un piège sur dix lui saute au nez.',
+    look: { coif: 'epis', habit: 'bouffon', maquillage: true, sourire: true, plume: '#ffd84a', iris: '#c9a02a' },
+    p: { h: '#e8503c', c: '#8a3fc0', d: '#ffc83a', s: '#f8eef0' }, arme: 'bombe',
+    dit: ['Assieds-toi donc. Non, pas là. Là non plus. Bon, reste debout.', 'J\'ai oublié où je les ai posés. C\'est tout le charme.'] },
+  // ---- Magicien ----
+  { id: 'sorcier', nom: 'Sorcier', classe: 'magicien', rarete: 'commun', aff: 'esprit',
+    vie: 52, deg: 8.2, cad: 1.15, por: 80, loin: true, mod: { def: -.3, vie: -.25 }, desc: 'Lance du feu, de la glace ou de la foudre au hasard. L\'ennemi touché peut continuer à en souffrir, plus souvent et plus longtemps à chaque niveau.',
+    look: { coif: 'long', habit: 'robe', barbe: true, pointu: '#3f57c8', iris: '#4a7ac0' },
+    p: { h: '#e8e6f0', r: '#f2f0f8', c: '#3f57c8', d: '#ffd84a', s: '#f0c8a4' }, arme: 'baguette',
+    dit: ['Feu, glace, foudre. Je ne choisis pas, je découvre avec toi.', 'Mon chapeau est pointu pour que les idées ne stagnent pas.'] },
+  { id: 'mageblanc', nom: 'Mage blanc', classe: 'magicien', rarete: 'commun', aff: 'esprit',
+    vie: 64, deg: 7.4, cad: 1, por: 18, mod: { def: .1 }, desc: 'Un paladin : gourdin de lumière dans une main, bouclier dans l\'autre.',
+    look: { coif: 'court', habit: 'armure', metal: '#f4f2fa', lourd: true, bouclier: ['#ffffff', '#ffd84a'], cape: '#8fb8f0', iris: '#4a8ad0', sourire: true },
+    p: { h: '#f0c860', r: '#8fb8f0', c: '#dfe4f4', d: '#c8b070', s: '#f4cfa8' }, arme: 'gourdin',
+    dit: ['La lumière, ça commence par ouvrir les volets.', 'Mon gourdin est béni. Et lourd. Surtout lourd.'] },
+  { id: 'magenoir', nom: 'Mage noir', classe: 'magicien', rarete: 'rare', aff: 'esprit',
+    vie: 54, deg: 9.5, cad: 1.05, por: 20, mod: {}, desc: 'Se bat à l\'épée noire. Toutes les 10 secondes, il donne 15 % de sa vie à sa lame : pendant 5 secondes, elle frappe bien plus fort et plus loin.',
+    look: { coif: 'epis', habit: 'tunique', cape: '#241a30', necrose: '#9a4fd0', yeux: '#c03af0', lueur: '#e08aff', dur: true },
+    p: { h: '#d8d4e4', c: '#3a2f4a', d: '#6a2f8f', s: '#e4d0cc' }, arme: 'epee',
+    dit: ['Mon bras ? Un vieux pari. J\'ai perdu le bras, pas le pari.', 'Je donne beaucoup de moi-même. Quinze pour cent, en général.'] },
+  { id: 'necromancien', nom: 'Nécromancien', classe: 'magicien', rarete: 'epique', aff: 'invocateur',
+    vie: 48, deg: 8.5, cad: 1.2, por: 74, loin: true, mod: { def: -.2, vie: -.2 }, desc: 'Son livre démoniaque vole la vie des ennemis. Toutes les 15 secondes, il fait sortir de terre 3 petits zombies.',
+    look: { tete: 'capuche', habit: 'robe', sang: true, yeux: '#e0263a', lueur: '#ff6a78' },
+    p: { h: '#2a2030', c: '#30242f', d: '#a01c30', s: '#e8dce4' }, arme: 'livre',
+    dit: ['Un confrère ! Tu préfères la faux ? Chacun son outil.', 'Mes zombies sont timides. Il faut leur parler doucement.'] },
 ];
+// Les petits zombies du nécromancien. Ils ne se recrutent pas.
+const ZOMBIE = { id: 'zombie', mini: true, por: 13, cad: POUVOIRS.zombies.cad, mod: {} };
 
 // ------------------------------------------------------------
 // ÉQUIPEMENT : une arme et une armure. Chaque objet trouvé tire ses bonus et ses effets au hasard.
@@ -154,16 +209,16 @@ const EFFETS = {
 // conseil = niveau du héros conseillé, risque = true : mourir fait perdre aussi les lueurs du rêve. nombre = ennemis en plus dans chaque groupe (.25 = un quart), vie et degats = ceux des ennemis, bossVie et bossDegats = ceux du Minotaure,
 // lueurs = lueurs données par les ennemis et le Minotaure, coffre et boss = chances de rareté des objets, defunts = chances de rareté des invocations, en %.
 const MODES = {
-  normal:    { nom: 'Normal',    c: '#7dffa0', dit: 'Le rêve tel que tu le connais.', ennemis: [1, 25], conseil: 'niveau 1 à 25', nombre: 0, vie: 1, degats: .82, bossVie: 1, bossDegats: .8, lueurs: 1,
-    coffre: { commun: 50, rare: 30, epique: 15, legendaire: 5 }, boss: { commun: 0, rare: 55, epique: 33, legendaire: 12 }, defunts: { commun: 60, peu_commun: 27, rare: 10, epique: 3 } },
-  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', ennemis: [26, 26], conseil: 'à partir du niveau 25, bien équipé', nombre: .25, vie: 1.05, degats: .9, bossVie: 1, bossDegats: .83, lueurs: 1.4,
-    coffre: { commun: 35, rare: 35, epique: 21, legendaire: 9 }, boss: { commun: 0, rare: 42, epique: 38, legendaire: 20 }, defunts: { commun: 46, peu_commun: 31, rare: 16, epique: 7 } },
-  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', ennemis: [58, 58], conseil: 'à partir du niveau 50, avec de l\'équipement légendaire', risque: true, nombre: .5, vie: 1.3, degats: 1.2, bossVie: 1.38, bossDegats: 1.23, lueurs: 1.7, failles: true,
-    coffre: { commun: 20, rare: 36, epique: 29, legendaire: 15 }, boss: { commun: 0, rare: 28, epique: 42, legendaire: 30 }, defunts: { commun: 32, peu_commun: 33, rare: 23, epique: 12 } },
+  normal:    { nom: 'Normal',    c: '#7dffa0', dit: 'Le rêve tel que tu le connais.', ennemis: [1, 25], conseil: 'niveau 1 à 25', nombre: 0, vie: 1, degats: .65, bossVie: 1, bossDegats: .57, lueurs: 1,
+    coffre: { commun: 50, rare: 30, epique: 15, legendaire: 5 }, boss: { commun: 0, rare: 55, epique: 33, legendaire: 12 }, defunts: { commun: 62, rare: 26, epique: 10, legendaire: 2 } },
+  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', ennemis: [26, 26], conseil: 'à partir du niveau 25, bien équipé', nombre: .25, vie: 1.05, degats: .7, bossVie: 1, bossDegats: .54, lueurs: 1.4,
+    coffre: { commun: 35, rare: 35, epique: 21, legendaire: 9 }, boss: { commun: 0, rare: 42, epique: 38, legendaire: 20 }, defunts: { commun: 46, rare: 33, epique: 16, legendaire: 5 } },
+  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', ennemis: [58, 58], conseil: 'à partir du niveau 50, avec de l\'équipement légendaire', risque: true, nombre: .5, vie: 1.3, degats: .96, bossVie: 1.62, bossDegats: 1.11, lueurs: 1.7, failles: true,
+    coffre: { commun: 20, rare: 36, epique: 29, legendaire: 15 }, boss: { commun: 0, rare: 28, epique: 42, legendaire: 30 }, defunts: { commun: 32, rare: 36, epique: 23, legendaire: 9 } },
 };
 // Ce que chaque niveau ajoute aux ennemis et au Minotaure (.32 = +32 % de la valeur de départ par niveau).
 // bossVie2 : le Minotaure gagne de plus en plus de vie par niveau, pour rester abordable au début.
-const PAR_NIVEAU = { vie: .32, degatsDebut: .6, degats: .19, bossVie: .5, bossVie2: .0077, bossDebut: .8, bossDegats: .18 };
+const PAR_NIVEAU = { vie: .32, degatsDebut: .75, degats: .18, bossVie: .5, bossVie2: .005, bossDebut: 1.2, bossDegats: .15 };
 // Lueurs lâchées par un ennemi (environ un sur trois en lâche) et par le Minotaure, selon leur niveau. Elles montent moins vite que le prix des niveaux.
 const LUEURS_ENNEMI = n => 2 + n ** .7;
 const LUEURS_BOSS = n => 54 + n * 6;

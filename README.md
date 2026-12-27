@@ -36,7 +36,16 @@ Première version jouable :
   - effets d'arme, tous lancés avec le coup de faux : grande faux, faux lancée, ronde de faux (1 à 3), pluie de faux (3 à 8) ;
   - effets d'armure : onde de choc, esquives en réserve (2 à 4), ossements (2 à 10), sang partagé, cercueil piégé (1 à 3) ;
   - au garage : équiper, améliorer, recycler contre des lueurs ;
-- 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
+- 13 invocations sur les 85 prévues, en 3 classes, 8 au maximum dans l'équipe. Chacune a son attaque, ses bonus et ses malus, réglables dans `donnees.js` (`DEFUNTS` et `POUVOIRS`) :
+
+  | Classe | Commun | Rare | Épique | Légendaire |
+  | --- | --- | --- | --- | --- |
+  | Force | Guerrier, Barbare | Boxeur | Mercenaire | Marc Aurèle |
+  | Vagabond | Assassin, Archer | Arbalétrier | Poseur de pièges | |
+  | Magicien | Sorcier, Mage blanc | Mage noir | Nécromancien | |
+
+- à la toute première tombe, le joueur choisit une classe et reçoit au hasard un de ses 2 communs ;
+- en mode normal, une tombe donne un commun (62 %), un rare (26 %), un épique (10 %) ou un légendaire (2 %). Le Minotaure ne donne jamais de commun ;
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;
 - des déplacements fluides : marche et course en 8 images, au rythme de la vitesse réelle de chaque personnage, et une animation de plongeon à l'esquive ;
@@ -65,6 +74,7 @@ Il n'y a rien à installer : télécharge le dossier et ouvre `index.html` dans 
 | `pinceau.js` | le moteur de dessin : il transforme des volumes simples en pixel art ombré |
 | `personnages.js` | le héros, les défunts et leurs portraits |
 | `ennemis.js` | les ennemis, le Minotaure, la faux et la hache |
+| `armes.js` | les armes des invocations : gestes d'attaque, projectiles, pièges, boue et zombies |
 | `decors.js` | le village, les maisons, l'intérieur, les stèles et les coffres |
 | `monde-grec.js` | le monde grec : lieux, carte aléatoire, sol, mer, vie des animaux et des villageois |
 | `objets-grecs.js` | les dessins du monde grec et leurs variantes : maisons, ruines, rochers, arbres, bateaux |

@@ -9,6 +9,9 @@ const VAGUES = 3; // vagues de gardiens à repousser pour allumer une flamme sac
 const SECONDES_CHANCES = 2; // nombre de fois où le héros se relève à la dernière source pendant un rêve
 const COFFRES = 3; // coffres par rêve : de l'équipement et quelques lueurs
 const TOMBES = 3; // tombes par rêve : un défunt à recruter et quelques lueurs
+// L'expérience ne se gagne pas en combat : au village, on verse ses lueurs dans la barre pour passer un niveau.
+const prixNiveau = n => 20 + n * 12; // lueurs pour passer du niveau n au suivant
+const POINTS_NIVEAU = 2; // points de compétence donnés par niveau
 
 // Les 4 caractéristiques du héros.
 const STATS = {
@@ -98,17 +101,17 @@ const REVES = [
 // prep = temps de préparation visible avant le coup, att = animation de l'attaque,
 // des = distance minimale du départ (en salles), poids = fréquence, haut = hauteur du dessin.
 const ENNEMIS = {
-  spartoi:  { nom: 'Spartoi', vie: 32, deg: 8, vit: 38, portee: 15, cad: 1.2, prep: .36, xp: 3, att: 'epee', des: 0, poids: 26, haut: 32, eclats: ['#f4eeda', '#d99a3c', '#241a2e'] },
-  satyre:   { nom: 'Satyre', vie: 26, deg: 6, vit: 46, portee: 28, cad: 1.8, prep: .4, xp: 3, att: 'cornes', bond: true, des: 0, poids: 20, haut: 32, eclats: ['#8a4f2c', '#d99a6c', '#2a1410'] },
-  harpie:   { nom: 'Harpie', vie: 26, deg: 7, vit: 44, portee: 36, cad: 2, prep: .42, xp: 4, att: 'serres', bond: true, vole: true, des: 1, poids: 16, haut: 34, eclats: ['#5f9ad0', '#8fc4e8', '#7b2d8e'] },
-  jarre:    { nom: 'Jarre de Pandore', vie: 48, deg: 11, vit: 30, portee: 16, cad: 1.5, prep: .42, xp: 4, att: 'maux', des: 2, poids: 12, haut: 27, eclats: ['#d9702e', '#2b1408', '#d58af2'] },
-  gorgone:  { nom: 'Gorgone', vie: 36, deg: 9, vit: 24, portee: 74, cad: 2.3, prep: .5, xp: 5, att: 'regard', tir: true, des: 2, poids: 13, haut: 33, eclats: ['#4fae3c', '#b9e08a', '#a3234f'] },
-  centaure: { nom: 'Centaure', vie: 36, deg: 8, vit: 34, portee: 84, cad: 2.5, prep: .55, xp: 5, att: 'fleche', tir: true, des: 2, poids: 11, haut: 35, eclats: ['#a5673c', '#3a2216', '#ffd84a'] },
-  cyclope:  { nom: 'Cyclope', vie: 72, deg: 12, vit: 22, portee: 24, cad: 2.3, prep: .75, xp: 8, att: 'massue', gros: true, des: 2, poids: 8, haut: 42, eclats: ['#c98a72', '#6b4a2e', '#fff'] },
+  spartoi:  { nom: 'Spartoi', vie: 32, deg: 8, vit: 38, portee: 15, cad: 1.2, prep: .36, att: 'epee', des: 0, poids: 26, haut: 32, eclats: ['#f4eeda', '#d99a3c', '#241a2e'] },
+  satyre:   { nom: 'Satyre', vie: 26, deg: 6, vit: 46, portee: 28, cad: 1.8, prep: .4, att: 'cornes', bond: true, des: 0, poids: 20, haut: 32, eclats: ['#8a4f2c', '#d99a6c', '#2a1410'] },
+  harpie:   { nom: 'Harpie', vie: 26, deg: 7, vit: 44, portee: 36, cad: 2, prep: .42, att: 'serres', bond: true, vole: true, des: 1, poids: 16, haut: 34, eclats: ['#5f9ad0', '#8fc4e8', '#7b2d8e'] },
+  jarre:    { nom: 'Jarre de Pandore', vie: 48, deg: 11, vit: 30, portee: 16, cad: 1.5, prep: .42, att: 'maux', des: 2, poids: 12, haut: 27, eclats: ['#d9702e', '#2b1408', '#d58af2'] },
+  gorgone:  { nom: 'Gorgone', vie: 36, deg: 9, vit: 24, portee: 74, cad: 2.3, prep: .5, att: 'regard', tir: true, des: 2, poids: 13, haut: 33, eclats: ['#4fae3c', '#b9e08a', '#a3234f'] },
+  centaure: { nom: 'Centaure', vie: 36, deg: 8, vit: 34, portee: 84, cad: 2.5, prep: .55, att: 'fleche', tir: true, des: 2, poids: 11, haut: 35, eclats: ['#a5673c', '#3a2216', '#ffd84a'] },
+  cyclope:  { nom: 'Cyclope', vie: 72, deg: 12, vit: 22, portee: 24, cad: 2.3, prep: .75, att: 'massue', gros: true, des: 2, poids: 8, haut: 42, eclats: ['#c98a72', '#6b4a2e', '#fff'] },
   // Le gardien des Enfers : un seul par donjon, dans une salle éloignée.
-  cerbere:  { nom: 'Cerbère', vie: 110, deg: 8, vit: 40, portee: 34, cad: 1.9, prep: .45, xp: 18, att: 'morsure', bond: true, feu: true, gros: true, haut: 40, eclats: ['#4a3a5e', '#e5484d', '#ffd84a'] },
+  cerbere:  { nom: 'Cerbère', vie: 110, deg: 8, vit: 40, portee: 34, cad: 1.9, prep: .45, att: 'morsure', bond: true, feu: true, gros: true, haut: 40, eclats: ['#4a3a5e', '#e5484d', '#ffd84a'] },
 };
-const BOSS = { nom: 'Le Minotaure', vie: 2400, deg: 24, vit: 30, xp: 90 };
+const BOSS = { nom: 'Le Minotaure', vie: 2400, deg: 24, vit: 30 };
 
 // ------------------------------------------------------------
 // LE VILLAGE, dessiné à la main. Une lettre = une case.

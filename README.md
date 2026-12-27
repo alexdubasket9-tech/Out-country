@@ -17,12 +17,12 @@ Première version jouable :
 - 3 coffres (équipement et lueurs) et 3 tombes (défunts et lueurs) par rêve, cachés loin les uns des autres, du plus proche au plus lointain ;
 - 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Gorgone, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;
 - la faux spectrale du héros, qui apparaît à chaque attaque ;
-- des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s), réglables, comme les secondes chances, les vagues, les coffres et les tombes, en haut de `donnees.js` ;
+- des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s), réglables, comme les secondes chances, les vagues, les coffres, les tombes et le prix des niveaux, en haut de `donnees.js` ;
 - 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;
 - des déplacements fluides : marche et course en 8 images, au rythme de la vitesse réelle de chaque personnage, et une animation de plongeon à l'esquive ;
-- les améliorations du héros, des défunts et de l'équipement.
+- pas d'expérience gagnée en combat : au village, on verse ses lueurs dans la barre du héros (salle de sport) pour monter de niveau, et chaque niveau donne 2 points de compétence ; les défunts et l'équipement s'améliorent aussi avec des lueurs.
 
 Pas encore construits : les 3 autres mondes (moderne, extraterrestre, post-apocalyptique enneigé), les autres défunts et la musique.
 

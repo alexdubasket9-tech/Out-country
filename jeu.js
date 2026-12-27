@@ -18,17 +18,17 @@ const mulberry = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>
 
 // ---------------- sauvegarde ----------------
 const KEY = 'defunts-save-1';
-const neuf = (gen = 0) => ({ v: 1, gen, t: 0, intro: false, lvl: 1, xp: 0, pts: 2, stats: { force: 0, esprit: 0, vitesse: 0, lien: 0 },
+const neuf = (gen = 0) => ({ v: 1, gen, t: 0, intro: false, lvl: 1, xp: 0, pts: POINTS_NIVEAU, stats: { force: 0, esprit: 0, vitesse: 0, lien: 0 },
   lueurs: 0, defunts: {}, equipe: [], objets: { baton: 0, pyjama: 0 }, arme: 'baton', armure: 'pyjama', victoires: 0, reves: 0, son: true });
 const entier = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.floor(+v), a, b) : d;
 const propre = o => { // relit une sauvegarde sans jamais faire confiance à son contenu
   const s = neuf(); if (!o || typeof o !== 'object') return s;
   s.gen = entier(o.gen, 0, 1e6, 0); s.t = entier(o.t, 0, 1e15, 0); s.intro = !!o.intro; s.son = o.son !== false;
-  s.lvl = entier(o.lvl, 1, 99, 1); s.xp = entier(o.xp, 0, 1e7, 0); s.lueurs = entier(o.lueurs, 0, 1e7, 0);
+  s.lvl = entier(o.lvl, 1, 99, 1); s.xp = entier(o.xp, 0, prixNiveau(s.lvl) - 1, 0); s.lueurs = entier(o.lueurs, 0, 1e7, 0);
   s.victoires = entier(o.victoires, 0, 1e6, 0); s.reves = entier(o.reves, 0, 1e6, 0);
   let used = 0; for (const k in STATS) { s.stats[k] = entier(o.stats?.[k], 0, 200, 0); used += s.stats[k]; }
-  s.pts = Math.max(0, s.lvl * 2 - used);
-  for (const d of DEFUNTS) { const q = o.defunts?.[d.id]; if (q) s.defunts[d.id] = { lvl: entier(q.lvl, 1, 99, 1), xp: entier(q.xp, 0, 1e7, 0), et: entier(q.et, 0, 5, 0), dbl: entier(q.dbl, 0, 99, 0) }; }
+  s.pts = Math.max(0, s.lvl * POINTS_NIVEAU - used);
+  for (const d of DEFUNTS) { const q = o.defunts?.[d.id]; if (q) s.defunts[d.id] = { lvl: entier(q.lvl, 1, 99, 1), et: entier(q.et, 0, 5, 0), dbl: entier(q.dbl, 0, 99, 0) }; }
   s.equipe = [...new Set(Array.isArray(o.equipe) ? o.equipe : [])].filter(id => s.defunts[id]).slice(0, MAX_EQUIPE);
   for (const k in OBJETS) if (o.objets && k in o.objets) s.objets[k] = entier(o.objets[k], 0, 9, 0);
   if (OBJETS[o.arme]?.type === 'arme' && o.arme in s.objets) s.arme = o.arme;
@@ -118,16 +118,15 @@ const suite = () => { if (!talk) return; if (++talk.i < talk.l.length) return mo
 $('talk').addEventListener('click', suite);
 
 // ---------------- le héros et l'équipe ----------------
-const xpHero = () => 24 + save.lvl * 24, xpDef = l => 14 + l * 10;
+const xpHero = () => prixNiveau(save.lvl); // l'expérience ne se gagne pas en combat : ce sont des lueurs versées à la salle de sport
 const calc = () => { const s = save.stats, a = OBJETS[save.arme], b = OBJETS[save.armure], na = save.objets[save.arme], nb = save.objets[save.armure];
   return { vie: 70 + save.lvl * 6 + s.force * 4 + b.vie + (b.vie ? nb * 6 : 0), deg: Math.round((8 + save.lvl + s.force * 2 + a.deg + na * 2) * FORCE_FAUX * (1 + s.vitesse * .05)), portee: 24 + (a.portee || 0),
     vit: 62 * (1 + s.vitesse * .025 + (b.vit || 0)), soin: 1 + s.esprit * .05, reveil: 16 + s.esprit * 5 + (a.reveil || 0) }; };
 const puissance = id => { const d = DEF[id], q = save.defunts[id]; return (1 + (q.lvl - 1) * .12) * (1 + q.et * .15) * (1 + save.stats[d.aff] * .06) * (1 + save.stats.lien * .04); };
-const gagneXp = n => { save.xp += n; while (save.xp >= xpHero() && save.lvl < 99) { save.xp -= xpHero(); save.lvl++; save.pts += 2; const v = calc().vie; H.max = v; H.hp = Math.min(v, H.hp + v * .4); SON.niveau(); toast('Niveau ' + save.lvl + ' ! +2 points', '#ffd84a'); }
-  for (const id of save.equipe) { const q = save.defunts[id]; q.xp += n * .7; while (q.xp >= xpDef(q.lvl) && q.lvl < 99) { q.xp -= xpDef(q.lvl); q.lvl++; const m = allies.find(z => z.id === id); if (m) { fxTexte(m.x, m.y - 28, 'NIV ' + q.lvl, '#ffd84a'); statsAllie(m); } } } };
+const verse = n => { n = Math.min(n, save.lueurs, xpHero() - save.xp); if (n <= 0 || save.lvl >= 99) return false; save.lueurs -= n; save.xp += n; if (save.xp < xpHero()) return false; save.xp = 0; save.lvl++; save.pts += POINTS_NIVEAU; return true; }; // vrai si un niveau est passé
 const gagneDefunt = (id, x, y) => {
   const d = DEF[id], r = RARETES[d.rarete], q = save.defunts[id]; SON.ame(); if (run) run.ames.push(id);
-  if (!q) { save.defunts[id] = { lvl: Math.max(1, Math.floor(save.lvl * .7)), xp: 0, et: 0, dbl: 0 }; toast(`${d.nom}, ${d.metier.toLowerCase()} (${r.nom.toLowerCase()}), rejoint l'aventure\u00a0!`, r.c, 4200);
+  if (!q) { save.defunts[id] = { lvl: Math.max(1, Math.floor(save.lvl * .7)), et: 0, dbl: 0 }; toast(`${d.nom}, ${d.metier.toLowerCase()} (${r.nom.toLowerCase()}), rejoint l'aventure\u00a0!`, r.c, 4200);
     if (save.equipe.length < MAX_EQUIPE) { save.equipe.push(id); if (scene === 'donjon') allies.push(faitAllie(id, x, y)); } }
   else if (q.et >= 5) { save.lueurs += 30; toast(`${d.nom} est au maximum : +30 lueurs`, r.c); }
   else { q.dbl++; if (q.dbl > q.et) { q.dbl = 0; q.et++; toast(`Doublon ! ${d.nom} gagne une étoile (${q.et}/5)`, r.c, 3600); } else toast(`Doublon de ${d.nom} (${q.dbl}/${q.et + 1} pour l'étoile suivante)`, r.c, 3400);
@@ -248,7 +247,6 @@ const fxTexte = (x, y, s, c) => fx.push({ k: 't', x: x - s.length * 2, y, vy: -1
 const blesse = (f, n, src, crit) => { if (f.mort || f.hp <= 0) return; if (f.boss && f.dort) return; const chant = allies.some(a => a.id === 'melitta' && !a.ko) && src !== H ? 1.2 : 1; n = n * chant * rnd(.88, 1.12); f.hp -= n; if (f.flash < -.22) f.flash = .07; f.dort = false; fxTexte(f.x + rnd(-4, 4), f.y - (f.boss ? 46 : 24), Math.max(1, Math.round(n)), src === H ? '#fff' : '#8ff3ee');
   if (!f.boss) { const l = dist(f, src) || 1, k = src === H ? 130 : 35; f.kx = (f.x - src.x) / l * k; f.ky = (f.y - src.y) / l * k; } if (src === H) SON.touche(); if (f.hp <= 0) meurt(f); };
 const meurt = f => { f.mort = true; run.tues++; for (let i = 0; i < (f.boss ? 50 : 9); i++) fx.push({ k: 'p', x: f.x, y: f.y - 8, vx: rnd(-60, 60), vy: rnd(-80, 10), t: rnd(.4, f.boss ? 1.4 : .7), c: pick(f.boss ? ['#7b2d8e', '#17133a', '#fff'] : ENNEMIS[f.type].eclats) });
-  gagneXp((f.boss ? BOSS.xp : ENNEMIS[f.type].xp) * (1 + (f.niv - 1) * .15));
   if (f.boss) return victoire(f);
   const k = Math.random(); if (k < .32) items.push({ k: 'lueur', x: f.x, y: f.y, n: 2 + f.niv }); else if (k < .46) items.push({ k: 'coeur', x: f.x, y: f.y }); if (f.type === 'cerbere') { items.push({ k: 'coeur', x: f.x - 6, y: f.y }); secousse = .3; } if (Math.random() < .02) items.push({ k: 'ame', x: f.x + 6, y: f.y, id: tirage() }); };
 const frappeCible = (c, n) => { if (c === H) { if (H.inv > 0 || H.dash > 0) return; H.hp -= n; H.inv = .55; secousse = .15; SON.aie(); fxTexte(H.x, H.y - 28, Math.round(n), '#ff9db8'); if (H.hp <= 0) tombe(); } else { if (c.ko || c.inv > 0) return; c.hp -= n; c.inv = .3; if (c.hp <= 0) { c.hp = 0; c.ko = 18; fx.push({ k: 'o', x: c.x, y: c.y - 6, r: 14, t: .3, c: '#8ff3ee' }); } } };
@@ -502,11 +500,14 @@ $('close').onclick = fermer; $('menu').onclick = () => { audio(); if (scene !== 
 const agir = f => { $('pb').onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) f(b.dataset.f, b.dataset.v, b); }; };
 const refaire = f => { const y = $('pb').scrollTop, a = document.activeElement?.dataset, k = a?.f, v = a?.v, ap = apres; f(); apres = ap; $('pb').scrollTop = y; if (k) [...$('pb').querySelectorAll('[data-f]')].find(q => q.dataset.f === k && q.dataset.v === v)?.focus({ preventScroll: true }); };
 const portraits = () => $('pb').querySelectorAll('canvas[data-d]').forEach(c => { const im = (c.closest('.dex') ? PIX.vignette : PIX.portrait)(DEF[c.dataset.d]); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); });
+const portraitHeros = () => { const h = $('pb').querySelector('canvas[data-h]'); if (h) { h.width = h.height = 64; h.getContext('2d').drawImage(PIX.portrait(PIX.HERO), 0, 0); } };
 const bourse = () => `<p class="purse">${save.lueurs} lueurs</p>`;
 const lit = () => { ouvrir('Où veux-tu rêver ?', REVES.map((r, i) => `<button class="dream" data-f="go" data-v="${r.id}" ${r.pret ? '' : 'disabled'}><canvas width="48" height="42" data-b="${i}"></canvas><span><strong>${r.nom}</strong><small>${r.pret ? `Boss : ${r.boss}. Valeur à retrouver : ${r.valeur}${save.victoires ? ' (retrouvée)' : ''}.` : 'Ce rêve n\'est pas encore construit.'}</small></span></button>`).join('') + (Object.keys(save.defunts).length ? `<p>Équipe : ${save.equipe.length ? save.equipe.map(i => DEF[i].nom).join(', ') : 'personne pour l\'instant'}.</p>` : ''));
   $('pb').querySelectorAll('canvas[data-b]').forEach(c => PIX.bio(c.getContext('2d'), +c.dataset.b, 0, 0, 48, 42)); agir(() => { fermer(); vaDonjon(); }); };
-const pSalle = () => { ouvrir('Salle de sport', `<p>Tu développes ton personnage ici. <b class="purse">${save.pts} point${save.pts > 1 ? 's' : ''} à répartir</b></p>` + Object.entries(STATS).map(([k, s]) => `<div class="row stat"><div><strong>${s.nom}</strong><small>${s.effet}</small><small>Renforce : ${DEFUNTS.filter(d => d.aff === k && save.defunts[d.id]).map(d => d.nom).join(', ') || 'personne de ton équipe pour l\'instant'}</small></div><span class="val">${save.stats[k]}</span><button class="act y" data-f="plus" data-v="${k}" aria-label="Ajouter un point en ${s.nom}" ${save.pts ? '' : 'disabled'}>+</button></div>`).join('') + `<button class="act" data-f="zero">Tout redistribuer (gratuit)</button>`);
-  agir((f, v) => { if (f === 'plus' && save.pts) { save.stats[v]++; save.pts--; SON.prend(); } if (f === 'zero') { for (const k in save.stats) { save.pts += save.stats[k]; save.stats[k] = 0; } } sauver(); refaire(pSalle); }); };
+const pSalle = () => { const max = save.lvl >= 99, reste = xpHero() - save.xp, peut = !max && save.lueurs > 0, s = n => n > 1 ? 's' : '';
+  ouvrir('Salle de sport', bourse() + `<div class="row niveau"><canvas data-h></canvas><div><strong>Niveau ${save.lvl}</strong><small class="mesure"><span>Exp.</span>${jauge(max ? 1 : save.xp / xpHero(), '#ffd84a')}<span>${max ? 'max' : save.xp + '/' + xpHero()}</span></small><small>${max ? 'Niveau maximum atteint.' : `Encore ${reste} lueur${s(reste)} pour le niveau ${save.lvl + 1} : +${POINTS_NIVEAU} points de compétence.`}</small></div><div class="acts"><button class="act" data-f="verse" data-v="10" ${peut ? '' : 'disabled'}>Verser ${Math.min(10, reste, save.lueurs || 10)}</button><button class="act y" data-f="verse" data-v="tout" ${peut ? '' : 'disabled'}>${save.lueurs >= reste || !peut ? `Passer niveau ${save.lvl + 1} (${reste})` : `Tout verser (${save.lueurs})`}</button></div></div>
+<h3>Compétences</h3><p class="purse">${save.pts} point${s(save.pts)} à répartir</p>` + Object.entries(STATS).map(([k, s]) => `<div class="row stat"><div><strong>${s.nom}</strong><small>${s.effet}</small><small>Renforce : ${DEFUNTS.filter(d => d.aff === k && save.defunts[d.id]).map(d => d.nom).join(', ') || 'personne de ton équipe pour l\'instant'}</small></div><span class="val">${save.stats[k]}</span><button class="act y" data-f="plus" data-v="${k}" aria-label="Ajouter un point en ${s.nom}" ${save.pts ? '' : 'disabled'}>+</button></div>`).join('') + `<button class="act" data-f="zero">Tout redistribuer (gratuit)</button>`); portraitHeros();
+  agir((f, v) => { if (f === 'verse') { if (verse(v === 'tout' ? Infinity : +v)) { SON.niveau(); toast(`Niveau ${save.lvl} ! +${POINTS_NIVEAU} points de compétence`, '#ffd84a'); } else SON.prend(); } if (f === 'plus' && save.pts) { save.stats[v]++; save.pts--; SON.prend(); } if (f === 'zero') { for (const k in save.stats) { save.pts += save.stats[k]; save.stats[k] = 0; } } sauver(); refaire(pSalle); }); };
 const possedes = () => DEFUNTS.filter(d => save.defunts[d.id]);
 const jauge = (v, c) => `<i class="jauge" style="--v:${Math.round(clamp(v, 0, 1) * 100)}%;--c:${c}"></i>`;
 const etoiles = n => `<span class="etoiles" role="img" aria-label="${n} étoile${n > 1 ? 's' : ''} sur 5">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
@@ -521,10 +522,10 @@ const plein = () => { try { document.documentElement.requestFullscreen?.({ navig
 let sur = 0, onglet = 'equipe', fiche = null;
 const ONGLETS = {
   equipe: ['Équipe', () => save.equipe.length ? `<p>${save.equipe.length} défunt${save.equipe.length > 1 ? 's' : ''} sur ${MAX_EQUIPE} à tes côtés.</p>` + save.equipe.map(id => { const d = DEF[id], q = save.defunts[id], a = scene === 'donjon' && allies.find(z => z.id === id);
-      return `<div class="row"><canvas data-d="${id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small>${a ? `<small class="mesure"><span>${a.ko ? 'À terre' : 'Vie'}</span>${jauge(a.hp / a.max, '#8ff3ee')}</small>` : ''}<small class="mesure"><span>Exp.</span>${jauge(q.xp / xpDef(q.lvl), '#ffd84a')}</small></div></div>`; }).join('') + '<p>Pour changer ton équipe : la maison des défunts, toit violet.</p>'
+      return `<div class="row"><canvas data-d="${id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small>${a ? `<small class="mesure"><span>${a.ko ? 'À terre' : 'Vie'}</span>${jauge(a.hp / a.max, '#8ff3ee')}</small>` : ''}</div></div>`; }).join('') + '<p>Pour changer ou améliorer ton équipe : la maison des défunts, toit violet.</p>'
     : `<p>${possedes().length ? 'Ton équipe est vide. Compose-la dans la maison des défunts, toit violet.' : 'Personne pour l\'instant. Dors dans ta maison, toit rouge : ils t\'attendent en rêve.'}</p>`],
   heros: ['Héros', () => { const C = calc(), o = k => `<strong>${OBJETS[save[k]].nom}${save.objets[save[k]] ? ' +' + save.objets[save[k]] : ''}</strong><small>${OBJETS[save[k]].desc}</small>`;
-    return `<div class="row"><canvas data-h></canvas><div><strong>Niveau ${save.lvl}</strong><small class="mesure"><span>Exp.</span>${jauge(save.xp / xpHero(), '#ffd84a')}<span>${save.xp | 0}/${xpHero()}</span></small></div></div>
+    return `<div class="row"><canvas data-h></canvas><div><strong>Niveau ${save.lvl}</strong><small class="mesure"><span>Exp.</span>${jauge(save.xp / xpHero(), '#ffd84a')}<span>${save.xp}/${xpHero()}</span></small><small>Verse tes lueurs à la salle de sport, toit bleu, pour monter de niveau.</small></div></div>
 <div class="chiffres"><div><b>${C.vie}</b>Vie</div><div><b>${C.deg}</b>Dégâts</div>${Object.entries(STATS).map(([k, t]) => `<div><b>${save.stats[k]}</b>${t.nom}</div>`).join('')}</div>
 ${save.pts ? `<p class="purse">${save.pts} point${save.pts > 1 ? 's' : ''} à répartir à la salle de sport, toit bleu.</p>` : ''}
 <h3>Équipement</h3><div class="row seul"><div>${o('arme')}</div></div><div class="row seul"><div>${o('armure')}</div></div>`; }],
@@ -537,14 +538,14 @@ ${scene === 'donjon' ? `<h3>Ce rêve</h3><p>Allume les ${run.G.flammes.length} f
 };
 const menuPause = () => { sur = 0; ouvrir('Menu', (ONGLETS[onglet][1])() + (scene === 'donjon' ? '<div class="acts sortie"><button class="act" data-f="out">Quitter le rêve (tu gardes tout)</button></div>' : ''));
   $('onglets').hidden = false; $('onglets').innerHTML = Object.entries(ONGLETS).map(([k, [n]]) => `<button role="tab" data-o="${k}" aria-selected="${k === onglet}">${n}</button>`).join(''); portraits();
-  const h = $('pb').querySelector('canvas[data-h]'); if (h) { h.width = h.height = 64; h.getContext('2d').drawImage(PIX.portrait(PIX.HERO), 0, 0); }
+  portraitHeros();
   $('pb').querySelectorAll('canvas[data-i]').forEach(c => dessineIcone(c, c.dataset.i));
   agir((f, v, b) => { if (f === 'plein') { document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : plein(); fermer(); } if (f === 'fiche') { fiche = v; refaire(menuPause); } if (f === 'son') { save.son = !save.son; b.textContent = 'Son : ' + (save.son ? 'activé' : 'coupé'); } if (f === 'out') { fermer(); if (run && !run.fini) { run.fini = true; bilan(false, true); } } if (f === 'reset') { if (!sur++) b.textContent = 'Tout effacer ? Appuie encore'; else { save = neuf(save.gen + 1); apres = null; fiche = null; onglet = 'equipe'; fermer(); debut(); } } }); };
 const vaOnglet = k => { onglet = k; SON.mot(); menuPause(); $('onglets').querySelector('[aria-selected=true]').focus({ preventScroll: true }); };
 $('onglets').onclick = e => { const b = e.target.closest('[data-o]'); if (b) vaOnglet(b.dataset.o); };
 $('onglets').addEventListener('keydown', e => { const p = { ArrowRight: 1, ArrowLeft: -1 }[e.code]; if (!p) return; const l = Object.keys(ONGLETS); e.preventDefault(); vaOnglet(l[(l.indexOf(onglet) + p + l.length) % l.length]); });
 const bilan = (ok, choix) => { if (scene !== 'donjon') return; const n = {}; run.ames.forEach(i => n[i] = (n[i] || 0) + 1); const l = Object.entries(n); lacher();
-  ouvrir(ok ? 'Le Minotaure est vaincu' : choix ? 'Tu ouvres les yeux' : 'Réveil en sursaut', `<p>${ok ? 'Tu as retrouvé <b class="purse">le courage</b>, la première des 4 valeurs. Le prochain rêve en Grèce sera plus corsé.' : 'Tu gardes tout ce que tu as trouvé : défunts, expérience et lueurs.'}</p><p>${run.tues} ennemi${run.tues > 1 ? 's' : ''} dissipé${run.tues > 1 ? 's' : ''}, ${run.lueurs} lueurs gagnées.</p>` + (l.length ? '<h3>Rencontres de la nuit</h3>' + l.map(([i, q]) => `<div class="row"><canvas data-d="${i}"></canvas><div><strong>${DEF[i].nom}${q > 1 ? ' x' + q : ''}</strong><small>${DEF[i].desc}</small></div></div>`).join('') : '') + '<button class="go" data-f="x">Se lever</button>', () => { vaMaison(true); sauver(); });
+  ouvrir(ok ? 'Le Minotaure est vaincu' : choix ? 'Tu ouvres les yeux' : 'Réveil en sursaut', `<p>${ok ? 'Tu as retrouvé <b class="purse">le courage</b>, la première des 4 valeurs. Le prochain rêve en Grèce sera plus corsé.' : 'Tu gardes tout ce que tu as trouvé : défunts, équipement et lueurs.'}</p><p>${run.tues} ennemi${run.tues > 1 ? 's' : ''} dissipé${run.tues > 1 ? 's' : ''}, ${run.lueurs} lueurs gagnées. Verse-les à la salle de sport, toit bleu, pour monter de niveau.</p>` + (l.length ? '<h3>Rencontres de la nuit</h3>' + l.map(([i, q]) => `<div class="row"><canvas data-d="${i}"></canvas><div><strong>${DEF[i].nom}${q > 1 ? ' x' + q : ''}</strong><small>${DEF[i].desc}</small></div></div>`).join('') : '') + '<button class="go" data-f="x">Se lever</button>', () => { vaMaison(true); sauver(); });
   portraits(); agir(fermer); };
 
 // ---------------- démarrage ----------------
@@ -565,6 +566,6 @@ let last = 0; const boucle = t => { requestAnimationFrame(boucle); const dt = Ma
 try { window.claude?.hot?.snapshot?.(() => { sauver(); return {}; }); } catch (e) {}
 
 // Accès pour les tests automatiques.
-if (location.hash === '#test') window.JEU = { cam, genere, vaDonjon, vaVillage, vaMaison, maj, H, inp, keys, solideDe: solide, lit, pSalle, pDefunts, pGarage, menuPause, fermer, suite, gagneDefunt, dessine, versHeros, flot,
+if (location.hash === '#test') window.JEU = { cam, verse, xpHero, calc, genere, vaDonjon, vaVillage, vaMaison, maj, H, inp, keys, solideDe: solide, lit, pSalle, pDefunts, pGarage, menuPause, fermer, suite, gagneDefunt, dessine, versHeros, flot,
   get save() { return save; }, set save(s) { save = propre(s); }, get run() { return run; }, get foes() { return foes; }, get allies() { return allies; }, get objs() { return objs; }, get scene() { return scene; }, get map() { return map; }, get talk() { return talk; }, set talk(v) { talk = v; }, propre, fusion, neuf };
 }

@@ -21,7 +21,7 @@ const POINTS_NIVEAU = 2; // points de compétence donnés par niveau
 // Les 4 caractéristiques du héros. Chacune va de 0 à POINTS_MAX, et voici ce que rapporte UN point.
 const POINTS_MAX = 50;
 const PAR_POINT = {
-  degats: .1,         // Puissance : +10 % de dégâts de faux (x6 à 50 points)
+  degats: .06,        // Puissance : +6 % de dégâts de faux (x4 à 50 points)
   attenteFaux: .01,   // Puissance : -1 % d'attente entre deux coups (2 s, puis 1 s à 50 points)
   vie: 10,            // Vitalité : +10 points de vie (+500 à 50 points)
   attenteReveil: .01, // Esprit : -1 % d'attente du Réveil (10 s, puis 5 s à 50 points)

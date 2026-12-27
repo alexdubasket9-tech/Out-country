@@ -19,7 +19,12 @@ Première version jouable :
 - 3 coffres (équipement et lueurs) et 3 tombes (défunts et lueurs) par rêve, cachés loin les uns des autres, du plus proche au plus lointain ;
 - 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Gorgone, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;
 - la faux spectrale du héros, qui apparaît à chaque attaque ;
-- des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s), réglables, comme les secondes chances, la quête, les vagues, les embuscades, la vie des villageois, les coffres, les tombes et le prix des niveaux, en haut de `donnees.js` ;
+- des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s au départ), réglables, comme les secondes chances, la quête, les vagues, les embuscades, la vie des villageois, les coffres, les tombes et le prix des niveaux, en haut de `donnees.js` ;
+- 4 caractéristiques pour le héros, de 0 à 50 points chacune, réglables dans `donnees.js` (`PAR_POINT` et `PALIERS_INVOCATEUR`) :
+  - Puissance : +10 % de dégâts et 1 % d'attente en moins entre deux coups, par point ;
+  - Vitalité : +10 points de vie par point ;
+  - Esprit : 1 % d'attente en moins pour le Réveil et +4 % de soins aux invocations, par point ;
+  - Invocateur : 1 invocation en rêve au départ, 2 à 5 points, puis 3, 4, 5, 6, 7 et 8 à 13, 20, 28, 35, 43 et 50 points ;
 - 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;

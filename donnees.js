@@ -18,12 +18,24 @@ const TOMBES = 3; // tombes par rêve : un défunt à recruter et quelques lueur
 const prixNiveau = n => 20 + n * 12; // lueurs pour passer du niveau n au suivant
 const POINTS_NIVEAU = 2; // points de compétence donnés par niveau
 
-// Les 4 caractéristiques du héros.
+// Les 4 caractéristiques du héros. Chacune va de 0 à POINTS_MAX, et voici ce que rapporte UN point.
+const POINTS_MAX = 50;
+const PAR_POINT = {
+  degats: .1,         // Puissance : +10 % de dégâts de faux (x6 à 50 points)
+  attenteFaux: .01,   // Puissance : -1 % d'attente entre deux coups (2 s, puis 1 s à 50 points)
+  vie: 10,            // Vitalité : +10 points de vie (+500 à 50 points)
+  attenteReveil: .01, // Esprit : -1 % d'attente du Réveil (10 s, puis 5 s à 50 points)
+  soin: .04,          // Esprit : +4 % de soins aux invocations (x3 à 50 points)
+  releve: .008,       // Esprit : une invocation relevée revient avec 60 % de sa vie, puis 100 % à 50 points
+  lien: .06,          // chaque défunt gagne 6 % de force par point dans la caractéristique à laquelle il est lié (aff)
+};
+// Invocateur : points à dépenser pour emmener 1, 2, 3... 8 invocations en rêve.
+const PALIERS_INVOCATEUR = [0, 5, 13, 20, 28, 35, 43, 50];
 const STATS = {
-  force:   { nom: 'Force',   effet: '+6 dégâts par coup de faux, +4 vie' },
-  esprit:  { nom: 'Esprit',  effet: 'Réveil plus puissant : +5 dégâts, meilleurs soins' },
-  vitesse: { nom: 'Vitesse', effet: 'Marche plus vite, +5 % de dégâts par coup de faux' },
-  lien:    { nom: 'Lien',    effet: '+4 % de puissance pour toute l\'équipe' },
+  puissance:  { nom: 'Puissance',  effet: 'Faux plus forte et plus rapide' },
+  vitalite:   { nom: 'Vitalité',   effet: 'Plus de points de vie' },
+  esprit:     { nom: 'Esprit',     effet: 'Réveil plus fréquent, invocations mieux soignées' },
+  invocateur: { nom: 'Invocateur', effet: 'Plus d\'invocations dans ton équipe' },
 };
 
 const RARETES = {
@@ -33,34 +45,34 @@ const RARETES = {
   epique:     { nom: 'Épique',     c: '#d58af2', poids: 3 },
 };
 const TOTAL_DEFUNTS = 85;   // la collection complète visée
-const MAX_EQUIPE = 8;
+const MAX_EQUIPE = PALIERS_INVOCATEUR.length; // 8
 
 // Les défunts. aff = caractéristique du héros qui les rend plus forts.
 // look = physique : tete ('casque', 'capuche') ou coif ('court', 'epis', 'boucles', 'queue', 'long'),
 //   habit ('armure', 'tunique', 'toge', 'robe', 'tablier'), et accessoires. p = couleurs.
 // role : tank, fleche, fronde, soin, course, chant, marteau, eclair
 const DEFUNTS = [
-  { id: 'lysandre', nom: 'Lysandre', metier: 'Hoplite', rarete: 'commun', aff: 'force', role: 'tank',
+  { id: 'lysandre', nom: 'Lysandre', metier: 'Hoplite', rarete: 'commun', aff: 'vitalite', role: 'tank',
     vie: 60, deg: 5, cad: .9, desc: 'Attire les ennemis sur lui et encaisse.',
     look: { tete: 'casque', habit: 'armure', dur: true, iris: '#7a5230' },
     p: { h: '#e8b23a', r: '#e5484d', c: '#f2ead2', d: '#c9803a', s: '#e8b48c' }, arme: 'lance',
     dit: ['J\'ai tenu une ligne toute ma vie. Ici, je tiens un banc. C\'est mieux.', 'Si tu as besoin de quelqu\'un devant, je suis devant.'] },
-  { id: 'daphne', nom: 'Daphné', metier: 'Archère', rarete: 'commun', aff: 'vitesse', role: 'fleche',
+  { id: 'daphne', nom: 'Daphné', metier: 'Archère', rarete: 'commun', aff: 'puissance', role: 'fleche',
     vie: 30, deg: 6, cad: .95, desc: 'Tire des flèches de loin.',
     look: { coif: 'queue', habit: 'tunique', iris: '#3f9a5f', sourire: true },
     p: { h: '#b5542a', c: '#5cb978', d: '#2a7a55', s: '#f0c096' }, arme: 'arc',
     dit: ['J\'ai visé la boîte aux lettres. Le facteur a changé de tournée.', 'Respire, vise, lâche. Dans cet ordre, sinon ça pique.'] },
-  { id: 'nikos', nom: 'Nikos', metier: 'Berger', rarete: 'commun', aff: 'lien', role: 'fronde',
+  { id: 'nikos', nom: 'Nikos', metier: 'Berger', rarete: 'commun', aff: 'invocateur', role: 'fronde',
     vie: 34, deg: 4, cad: 1.1, desc: 'Sa fronde ralentit les ennemis.',
     look: { coif: 'boucles', habit: 'tunique', chapeau: '#ecd08a', iris: '#6b4a2a' },
     p: { h: '#4a3426', c: '#d9bd86', d: '#8a5a3c', s: '#d99a6c' }, arme: 'baton',
     dit: ['Trois cents moutons, et jamais une réunion.', 'Un troupeau, ça avance à la vitesse du plus lent. Et ça arrive.'] },
-  { id: 'theano', nom: 'Théano', metier: 'Prêtresse', rarete: 'peu_commun', aff: 'lien', role: 'soin',
+  { id: 'theano', nom: 'Théano', metier: 'Prêtresse', rarete: 'peu_commun', aff: 'invocateur', role: 'soin',
     vie: 34, deg: 9, cad: 3.2, desc: 'Soigne le plus blessé de l\'équipe, toi compris.',
     look: { tete: 'capuche', habit: 'robe', iris: '#8a5a2a', sourire: true },
     p: { h: '#eef2ff', c: '#dbe8fa', d: '#ffd84a', s: '#a86f48' }, arme: 'baton',
     dit: ['Assieds-toi deux minutes. Le monde tiendra.', 'Tu dors mieux, ces temps-ci. Ça se voit.'] },
-  { id: 'kallias', nom: 'Kallias', metier: 'Coureur', rarete: 'peu_commun', aff: 'vitesse', role: 'course',
+  { id: 'kallias', nom: 'Kallias', metier: 'Coureur', rarete: 'peu_commun', aff: 'vitalite', role: 'course',
     vie: 38, deg: 4, cad: .42, desc: 'Fonce et frappe très vite.',
     look: { coif: 'epis', habit: 'toge', bandeau: '#ffffff', iris: '#8a4a2a', sourire: true },
     p: { h: '#3a2a4a', c: '#f08a3c', d: '#9c4d1a', s: '#a86f48' }, arme: 'dague',
@@ -70,7 +82,7 @@ const DEFUNTS = [
     look: { coif: 'long', habit: 'robe', fleurs: '#ff9dc4', iris: '#7a3f9a' },
     p: { h: '#5a3466', c: '#ff7fb0', d: '#a3234f', s: '#f6c9a0' }, arme: 'lyre',
     dit: ['Je cherche une rime avec "burn-out". Rien ne va. C\'est bon signe.', 'Le silence, ici, il est presque en rythme.'] },
-  { id: 'pyrrhos', nom: 'Pyrrhos', metier: 'Forgeron', rarete: 'rare', aff: 'force', role: 'marteau',
+  { id: 'pyrrhos', nom: 'Pyrrhos', metier: 'Forgeron', rarete: 'rare', aff: 'puissance', role: 'marteau',
     vie: 56, deg: 13, cad: 1.7, desc: 'Son marteau frappe tous les ennemis autour de lui.',
     look: { coif: 'court', habit: 'tablier', barbe: true, bandeau: '#8a5a3c', dur: true, carrure: true, iris: '#4a5a8a' },
     p: { h: '#d9572f', r: '#d9572f', c: '#6a6a80', d: '#33334a', s: '#d99a6c' }, arme: 'marteau',

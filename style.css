@@ -102,7 +102,8 @@ kbd{display:inline-block;font:600 13px/1 Figtree,sans-serif;background:var(--pap
 .act{background:#46558c;min-height:44px;padding:0 14px;border-radius:6px;font-weight:700;font-size:15px}
 .act.y{background:var(--sun);color:var(--ink)}.act:disabled{opacity:.45;cursor:default}
 .stat{grid-template-columns:minmax(0,1fr) auto auto}.stat .val{font:400 34px/1 var(--px);color:var(--sun);min-width:34px;text-align:right}
-.stat .act{width:48px;padding:0;font-size:24px}
+.stat .val i{font:400 18px/1 var(--px);color:#cfd3ee}.stat .actuel{color:#fff;font-weight:700}
+.stat .plus{display:grid;gap:6px}.stat .act{width:48px;padding:0;font-size:20px}
 .dream{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;width:100%;text-align:left;align-items:center;background:#1c2447;border-radius:6px;padding:10px;margin-bottom:8px}
 .dream canvas{width:96px;height:84px;image-rendering:pixelated}.dream strong{font:400 25px/1 var(--px);display:block}.dream small{font-size:14px;color:#cfd3ee}
 .dream:disabled{cursor:default}.dream:disabled canvas{filter:grayscale(1) brightness(.55)}.dream:not(:disabled){background:var(--sun);color:var(--ink)}.dream:not(:disabled) small{color:var(--ink)}

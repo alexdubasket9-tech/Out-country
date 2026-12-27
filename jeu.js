@@ -21,6 +21,8 @@ const KEY = 'defunts-save-1';
 const neuf = (gen = 0) => ({ v: 1, gen, t: 0, intro: false, lvl: 1, xp: 0, pts: POINTS_NIVEAU, stats: { force: 0, esprit: 0, vitesse: 0, lien: 0 },
   lueurs: 0, defunts: {}, equipe: [], objets: { baton: 0, pyjama: 0 }, arme: 'baton', armure: 'pyjama', victoires: 0, reves: 0, son: true });
 const entier = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.floor(+v), a, b) : d;
+// Anciennes parties : les étoiles deviennent des niveaux, au moins un par doublon déjà trouvé, sans jamais affaiblir personne.
+const sansEtoiles = (l, et, dbl) => Math.max(l + et * (et + 1) / 2 + dbl, Math.ceil(((1 + (l - 1) * .12) * (1 + et * .15) - 1) / .12 - 1e-9) + 1);
 const propre = o => { // relit une sauvegarde sans jamais faire confiance à son contenu
   const s = neuf(); if (!o || typeof o !== 'object') return s;
   s.gen = entier(o.gen, 0, 1e6, 0); s.t = entier(o.t, 0, 1e15, 0); s.intro = !!o.intro; s.son = o.son !== false;
@@ -28,7 +30,7 @@ const propre = o => { // relit une sauvegarde sans jamais faire confiance à son
   s.victoires = entier(o.victoires, 0, 1e6, 0); s.reves = entier(o.reves, 0, 1e6, 0);
   let used = 0; for (const k in STATS) { s.stats[k] = entier(o.stats?.[k], 0, 200, 0); used += s.stats[k]; }
   s.pts = Math.max(0, s.lvl * POINTS_NIVEAU - used);
-  for (const d of DEFUNTS) { const q = o.defunts?.[d.id]; if (q) s.defunts[d.id] = { lvl: entier(q.lvl, 1, 99, 1), et: entier(q.et, 0, 5, 0), dbl: entier(q.dbl, 0, 99, 0) }; }
+  for (const d of DEFUNTS) { const q = o.defunts?.[d.id]; if (q) s.defunts[d.id] = { lvl: sansEtoiles(entier(q.lvl, 1, 1e6, 1), entier(q.et, 0, 5, 0), entier(q.dbl, 0, 99, 0)) }; }
   s.equipe = [...new Set(Array.isArray(o.equipe) ? o.equipe : [])].filter(id => s.defunts[id]).slice(0, MAX_EQUIPE);
   for (const k in OBJETS) if (o.objets && k in o.objets) s.objets[k] = entier(o.objets[k], 0, 9, 0);
   if (OBJETS[o.arme]?.type === 'arme' && o.arme in s.objets) s.arme = o.arme;
@@ -41,7 +43,7 @@ const fusion = (a, b) => {
   const n = a.t >= b.t ? a : b, o = n === a ? b : a, s = propre(n);
   const h = o.lvl > n.lvl ? o : n; s.lvl = h.lvl; s.xp = h.xp; s.stats = { ...h.stats }; s.pts = h.pts;
   for (const k of ['lueurs', 'victoires', 'reves']) s[k] = Math.max(a[k], b[k]);
-  for (const id in o.defunts) { const p = o.defunts[id], q = s.defunts[id]; if (!q || p.lvl > q.lvl) s.defunts[id] = { ...p, et: Math.max(p.et, q?.et || 0) }; else q.et = Math.max(p.et, q.et); }
+  for (const id in o.defunts) { const p = o.defunts[id], q = s.defunts[id]; if (!q || p.lvl > q.lvl) s.defunts[id] = { ...p }; }
   for (const k in o.objets) s.objets[k] = Math.max(o.objets[k], s.objets[k] || 0);
   s.intro = a.intro || b.intro; return s;
 };
@@ -122,14 +124,13 @@ const xpHero = () => prixNiveau(save.lvl); // l'expérience ne se gagne pas en c
 const calc = () => { const s = save.stats, a = OBJETS[save.arme], b = OBJETS[save.armure], na = save.objets[save.arme], nb = save.objets[save.armure];
   return { vie: 70 + save.lvl * 6 + s.force * 4 + b.vie + (b.vie ? nb * 6 : 0), deg: Math.round((8 + save.lvl + s.force * 2 + a.deg + na * 2) * FORCE_FAUX * (1 + s.vitesse * .05)), portee: 24 + (a.portee || 0),
     vit: 62 * (1 + s.vitesse * .025 + (b.vit || 0)), soin: 1 + s.esprit * .05, reveil: 16 + s.esprit * 5 + (a.reveil || 0) }; };
-const puissance = id => { const d = DEF[id], q = save.defunts[id]; return (1 + (q.lvl - 1) * .12) * (1 + q.et * .15) * (1 + save.stats[d.aff] * .06) * (1 + save.stats.lien * .04); };
+const puissance = id => { const d = DEF[id], q = save.defunts[id]; return (1 + (q.lvl - 1) * .12) * (1 + save.stats[d.aff] * .06) * (1 + save.stats.lien * .04); };
 const verse = n => { n = Math.min(n, save.lueurs, xpHero() - save.xp); if (n <= 0 || save.lvl >= 99) return false; save.lueurs -= n; save.xp += n; if (save.xp < xpHero()) return false; save.xp = 0; save.lvl++; save.pts += POINTS_NIVEAU; return true; }; // vrai si un niveau est passé
 const gagneDefunt = (id, x, y) => {
   const d = DEF[id], r = RARETES[d.rarete], q = save.defunts[id]; SON.ame(); if (run) run.ames.push(id);
-  if (!q) { save.defunts[id] = { lvl: Math.max(1, Math.floor(save.lvl * .7)), et: 0, dbl: 0 }; toast(`${d.nom}, ${d.metier.toLowerCase()} (${r.nom.toLowerCase()}), rejoint l'aventure\u00a0!`, r.c, 4200);
+  if (!q) { save.defunts[id] = { lvl: Math.max(1, Math.floor(save.lvl * .7)) }; toast(`${d.nom}, ${d.metier.toLowerCase()} (${r.nom.toLowerCase()}), rejoint l'aventure\u00a0!`, r.c, 4200);
     if (save.equipe.length < MAX_EQUIPE) { save.equipe.push(id); if (scene === 'donjon') allies.push(faitAllie(id, x, y)); } }
-  else if (q.et >= 5) { save.lueurs += 30; toast(`${d.nom} est au maximum : +30 lueurs`, r.c); }
-  else { q.dbl++; if (q.dbl > q.et) { q.dbl = 0; q.et++; toast(`Doublon ! ${d.nom} gagne une étoile (${q.et}/5)`, r.c, 3600); } else toast(`Doublon de ${d.nom} (${q.dbl}/${q.et + 1} pour l'étoile suivante)`, r.c, 3400);
+  else { q.lvl++; toast(`Doublon ! ${d.nom} passe au niveau ${q.lvl}`, r.c, 3600); // un doublon = un niveau, sans limite
     const m = allies.find(z => z.id === id); if (m) statsAllie(m); }
   sauver();
 };
@@ -510,10 +511,9 @@ const pSalle = () => { const max = save.lvl >= 99, reste = xpHero() - save.xp, p
   agir((f, v) => { if (f === 'verse') { if (verse(v === 'tout' ? Infinity : +v)) { SON.niveau(); toast(`Niveau ${save.lvl} ! +${POINTS_NIVEAU} points de compétence`, '#ffd84a'); } else SON.prend(); } if (f === 'plus' && save.pts) { save.stats[v]++; save.pts--; SON.prend(); } if (f === 'zero') { for (const k in save.stats) { save.pts += save.stats[k]; save.stats[k] = 0; } } sauver(); refaire(pSalle); }); };
 const possedes = () => DEFUNTS.filter(d => save.defunts[d.id]);
 const jauge = (v, c) => `<i class="jauge" style="--v:${Math.round(clamp(v, 0, 1) * 100)}%;--c:${c}"></i>`;
-const etoiles = n => `<span class="etoiles" role="img" aria-label="${n} étoile${n > 1 ? 's' : ''} sur 5">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
-const carte = (d, q) => { const r = RARETES[d.rarete]; return `<strong>${d.nom}, ${d.metier.toLowerCase()}</strong><small class="ligne"><b style="color:${r.c}">${r.nom}</b><b>Niveau ${q.lvl}</b>${etoiles(q.et)}</small>`; };
+const carte = (d, q) => { const r = RARETES[d.rarete]; return `<strong>${d.nom}, ${d.metier.toLowerCase()}</strong><small class="ligne"><b style="color:${r.c}">${r.nom}</b><b>Niveau ${q.lvl}</b></small>`; };
 const prixDef = q => 10 + q.lvl * 8;
-const pDefunts = () => { const l = possedes(); ouvrir('Maison des défunts', bourse() + (l.length ? `<p>Équipe : ${save.equipe.length} sur ${MAX_EQUIPE}. Un doublon trouvé en rêve donne des étoiles.</p>` : '<p>Personne ne vit encore ici. Va dormir, ils t\'attendent en rêve.</p>') + l.map(d => { const q = save.defunts[d.id], on = save.equipe.includes(d.id), p = prixDef(q), bon = save.stats[d.aff] * 6; return `<div class="row${on ? ' choisi' : ''}"><canvas data-d="${d.id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small><small>Lié à ta ${STATS[d.aff].nom} : +${bon} % grâce à ton build</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${d.id}">${on ? 'Laisser au village' : 'Mettre dans l\'équipe'}</button><button class="act" data-f="up" data-v="${d.id}" ${save.lueurs < p ? 'disabled' : ''}>Niveau +1 (${p} lueurs)</button></div></div>`; }).join('').replaceAll('Lié à ta Esprit', 'Lié à ton Esprit').replaceAll('Lié à ta Lien', 'Lié à ton Lien') + '<p>Ta collection complète est dans le Menu, onglet Collection.</p>'); portraits();
+const pDefunts = () => { const l = possedes(); ouvrir('Maison des défunts', bourse() + (l.length ? `<p>Équipe : ${save.equipe.length} sur ${MAX_EQUIPE}. Deux façons de les renforcer : dépenser des lueurs ici, ou trouver un doublon en rêve (+1 niveau, sans limite).</p>` : '<p>Personne ne vit encore ici. Va dormir, ils t\'attendent en rêve.</p>') + l.map(d => { const q = save.defunts[d.id], on = save.equipe.includes(d.id), p = prixDef(q), bon = save.stats[d.aff] * 6; return `<div class="row${on ? ' choisi' : ''}"><canvas data-d="${d.id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small><small>Lié à ta ${STATS[d.aff].nom} : +${bon} % grâce à ton build</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${d.id}">${on ? 'Laisser au village' : 'Mettre dans l\'équipe'}</button><button class="act" data-f="up" data-v="${d.id}" ${save.lueurs < p ? 'disabled' : ''}>Niveau +1 (${p} lueurs)</button></div></div>`; }).join('').replaceAll('Lié à ta Esprit', 'Lié à ton Esprit').replaceAll('Lié à ta Lien', 'Lié à ton Lien') + '<p>Ta collection complète est dans le Menu, onglet Collection.</p>'); portraits();
   agir((f, v) => { const q = save.defunts[v]; if (f === 'eq') { if (save.equipe.includes(v)) save.equipe = save.equipe.filter(i => i !== v); else if (save.equipe.length < MAX_EQUIPE) save.equipe.push(v); } if (f === 'up' && save.lueurs >= prixDef(q)) { save.lueurs -= prixDef(q); q.lvl++; SON.niveau(); } sauver(); refaire(pDefunts); }); };
 const pGarage = () => { const li = t => Object.keys(save.objets).filter(k => OBJETS[k].type === t).map(k => { const o = OBJETS[k], n = save.objets[k], on = save[t] === k, p = 20 + n * 20, nul = k === 'pyjama'; return `<div class="row" style="grid-template-columns:minmax(0,1fr)"><div><strong>${o.nom}${n ? ' +' + n : ''}</strong><small>${o.desc}</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${k}" ${on ? 'disabled' : ''}>${on ? 'Équipé' : 'Équiper'}</button>${nul ? '' : `<button class="act" data-f="up" data-v="${k}" ${save.lueurs < p || n >= 9 ? 'disabled' : ''}>Améliorer : ${t === 'arme' ? `+${2 * FORCE_FAUX} dégâts` : '+6 vie'} (${p} lueurs)</button>`}</div></div>`; }).join('');
   ouvrir('Garage', bourse() + '<h3>Armes</h3>' + li('arme') + '<h3>Armures</h3>' + li('armure')); agir((f, v) => { const n = save.objets[v], p = 20 + n * 20; if (f === 'eq') save[OBJETS[v].type] = v; if (f === 'up' && save.lueurs >= p && n < 9) { save.lueurs -= p; save.objets[v]++; SON.niveau(); } sauver(); refaire(pGarage); }); };

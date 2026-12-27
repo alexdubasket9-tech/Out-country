@@ -22,7 +22,8 @@ Première version jouable :
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;
 - des déplacements fluides : marche et course en 8 images, au rythme de la vitesse réelle de chaque personnage, et une animation de plongeon à l'esquive ;
-- pas d'expérience gagnée en combat : au village, on verse ses lueurs dans la barre du héros (salle de sport) pour monter de niveau, et chaque niveau donne 2 points de compétence ; les défunts et l'équipement s'améliorent aussi avec des lueurs.
+- pas d'expérience gagnée en combat : au village, on verse ses lueurs dans la barre du héros (salle de sport) pour monter de niveau, et chaque niveau donne 2 points de compétence ; l'équipement s'améliore aussi avec des lueurs ;
+- deux façons de renforcer un défunt : dépenser des lueurs, ou trouver son doublon en rêve (+1 niveau, sans limite).
 
 Pas encore construits : les 3 autres mondes (moderne, extraterrestre, post-apocalyptique enneigé), les autres défunts et la musique.
 

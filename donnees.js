@@ -6,6 +6,11 @@
 const LATENCE = { attaque: 2, reveil: 10, esquive: 4 };
 const FORCE_FAUX = 3; // chaque point de dégâts compte pour 3 : on frappe rarement, mais fort
 const VAGUES = 3; // vagues de gardiens à repousser pour allumer une flamme sacrée
+// La quête qui ouvre la porte du Minotaure : 'hasard' (tirée au lancement de chaque rêve, une chance sur deux), 'flammes' ou 'escortes'.
+const QUETE = 'hasard';
+const ESCORTES = 3; // villageois à raccompagner, chacun donne un fragment de clef
+const EMBUSCADES = 2; // vagues d'ennemis pendant chaque trajet
+const VIE_VILLAGEOIS = 75; // points de vie au premier rêve ; en boule, il ne prend que la moitié des dégâts
 const SECONDES_CHANCES = 2; // nombre de fois où le héros se relève à la dernière source pendant un rêve
 const COFFRES = 3; // coffres par rêve : de l'équipement et quelques lueurs
 const TOMBES = 3; // tombes par rêve : un défunt à recruter et quelques lueurs

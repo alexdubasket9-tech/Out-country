@@ -25,5 +25,9 @@ main:['....ccccccc.....','....ccccccc.....','....sssssss.....','...sssssssss....
 chaussure:['......rr........','.....rrrr...r...','ll...rrrrrrrr...','.....rrrrrrwr...','.....rrrrrwrrr..','lll..rrrrwrrwr..','.....rrrrrrwrrr.','.....wwrrrrrrrrr','ll...wwwrrrrrwww','.....rrrrrrrwwww','.....wwwwwwwwwww','.lll.wwwwwwwwwww','......www..wwww.']};
 const icone=n=>n=='rite'?rite(1):cache('icone,'+n,()=>mk(18,18,c=>{const p={w:'#fff',l:'#c3cdf2',b:'#a5673c',k:'#17133a',s:'#f0c096',d:'#b87a52',c:'#5b3fc4',y:'#ffd84a',r:'#4db0f5'},I=ICONES[n];
  for(const[i,j]of[[-1,0],[1,0],[0,-1],[0,1]])S(c,I.map(q=>q.replace(/[^.]/g,'k')),1+i,1+j,p);S(c,I,1,1,p)}));
-Object.assign(PIX,{icone,heart,soul,joyau,bio,mainOs});
+// La clef du Minotaure en trois fragments : l'anneau, la tige, le panneton. Dorés quand ils sont trouvés.
+const FRAGMENT=[(P,x,c)=>{P.e(x+6,7,5,5,c,{brille:1});P.e(x+6,7,1.9,1.9,'#17133a',{ton:2});P.r(x+11,6,2,3,c)},(P,x,c)=>{P.r(x+1,6,11,3,c);P.r(x+1,6,11,1,c=='#ffd84a'?'#fff3b0':'#8a84a8');P.r(x+5,4,2,7,c)},(P,x,c)=>{P.r(x+1,6,11,3,c);P.r(x+1,6,11,1,c=='#ffd84a'?'#fff3b0':'#8a84a8');P.r(x+4,9,3,4,c);P.r(x+9,9,3,3,c)}];
+const clef=n=>cache('clef'+n,()=>forge(46,16,P=>FRAGMENT.forEach((f,i)=>f(P,1+i*15,i<n?'#ffd84a':'#5a5478'))));
+const fragment=i=>cache('fragment'+i,()=>forge(16,16,P=>FRAGMENT[i](P,1,'#ffd84a')));
+Object.assign(PIX,{clef,fragment,icone,heart,soul,joyau,bio,mainOs});
 }

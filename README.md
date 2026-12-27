@@ -11,13 +11,15 @@ Première version jouable :
 - le village, fait à la main, où vivent les défunts recrutés ;
 - la maison du héros, avec le lit qui sert à choisir le donjon ;
 - un donjon généré au hasard, la Grèce antique : un grand territoire de 30 lieux espacés (acropoles en haut de grands escaliers, agora à portiques, port de pierre blanche, théâtre, stade, forge d'Héphaïstos, antre du Cyclope, jardin de Méduse, oliveraies...), séparés par des falaises percées de passages, avec la mer d'un côté ;
-- 5 flammes sacrées à trouver, puis à défendre contre 3 vagues de gardiens, pour ouvrir la porte du Minotaure, caché dans les falaises ;
+- une quête tirée au hasard au lancement de chaque rêve, pour ouvrir la porte du Minotaure, caché dans les falaises (jamais les deux ensemble) :
+  - les flammes : 5 flammes sacrées à trouver, puis à défendre contre 3 vagues de gardiens ;
+  - les escortes : 3 villageois à raccompagner d'un village à l'autre. Ils ont des points de vie, se roulent en boule pendant les 2 embuscades du trajet, et donnent chacun un fragment de clef. S'ils tombent à zéro, ils rentrent chez eux et on peut recommencer ;
 - des sources qui soignent l'équipe et servent de point de retour (2 secondes chances par rêve), des villageois cachés chez eux qui indiquent une flamme une fois sauvés, et une mini-carte qui se dévoile en explorant ;
 - des lieux composés : chaque lieu a son plan (tombes en rangées, vergers, tentes autour du feu...), les chemins restent dégagés, et un objet posé avant chaque passage annonce le lieu suivant ;
 - 3 coffres (équipement et lueurs) et 3 tombes (défunts et lueurs) par rêve, cachés loin les uns des autres, du plus proche au plus lointain ;
 - 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Gorgone, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;
 - la faux spectrale du héros, qui apparaît à chaque attaque ;
-- des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s), réglables, comme les secondes chances, les vagues, les coffres, les tombes et le prix des niveaux, en haut de `donnees.js` ;
+- des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s), réglables, comme les secondes chances, la quête, les vagues, les embuscades, la vie des villageois, les coffres, les tombes et le prix des niveaux, en haut de `donnees.js` ;
 - 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;

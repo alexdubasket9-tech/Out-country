@@ -14,12 +14,14 @@ Première version jouable :
 - une quête tirée au hasard au lancement de chaque rêve, pour ouvrir la porte du Minotaure, caché dans les falaises (jamais les deux ensemble) :
   - les flammes : 5 flammes sacrées à trouver, puis à défendre contre 3 vagues de gardiens ;
   - les escortes : 3 villageois à raccompagner d'un village à l'autre. Ils ont des points de vie, se roulent en boule pendant les 2 embuscades du trajet, et donnent chacun un fragment de clef. S'ils tombent à zéro, ils rentrent chez eux et on peut recommencer ;
-- des sources qui soignent l'équipe et servent de point de retour (2 secondes chances par rêve), des villageois cachés chez eux qui indiquent une flamme une fois sauvés, et une mini-carte qui se dévoile en explorant ;
+- 2 fontaines par rêve, une assez près du départ et une loin : elles soignent l'équipe et sont le seul endroit pour rentrer au village ;
+- un vrai risque : les défunts (doublons compris) et l'équipement trouvés pendant un rêve ne sont gardés qu'en rentrant par une fontaine ou en battant le Minotaure. Tomber, ou fermer le jeu en plein rêve, les fait perdre ; les lueurs restent. Les ennemis ne lâchent pas de vie ;
+- des villageois cachés chez eux qui indiquent une flamme une fois sauvés, et une mini-carte qui se dévoile en explorant ;
 - des lieux composés : chaque lieu a son plan (tombes en rangées, vergers, tentes autour du feu...), les chemins restent dégagés, et un objet posé avant chaque passage annonce le lieu suivant ;
 - 3 coffres (équipement et lueurs) et 3 tombes (défunts et lueurs) par rêve, cachés loin les uns des autres, du plus proche au plus lointain ;
 - 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Gorgone, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;
 - la faux spectrale du héros, qui apparaît à chaque attaque ;
-- des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s au départ), réglables, comme les secondes chances, la quête, les vagues, les embuscades, la vie des villageois, les coffres, les tombes et le prix des niveaux, en haut de `donnees.js` ;
+- des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s au départ), réglables, comme les fontaines, les secondes chances (0 pour l'instant), la quête, les vagues, les embuscades, la vie des villageois, les coffres, les tombes et le prix des niveaux, en haut de `donnees.js` ;
 - 4 caractéristiques pour le héros, de 0 à 50 points chacune, réglables dans `donnees.js` (`PAR_POINT` et `PALIERS_INVOCATEUR`) :
   - Puissance : +6 % de dégâts et 1 % d'attente en moins entre deux coups, par point ;
   - Vitalité : +10 points de vie par point ;
@@ -62,6 +64,6 @@ Il n'y a rien à installer : télécharge le dossier et ouvre `index.html` dans 
 | `decors.js` | le village, les maisons, l'intérieur, les stèles et les coffres |
 | `monde-grec.js` | le monde grec : lieux, carte aléatoire, sol, mer, vie des animaux et des villageois |
 | `objets-grecs.js` | les dessins du monde grec et leurs variantes : maisons, ruines, rochers, arbres, bateaux |
-| `sprites.js` | les petits dessins : âmes, coeurs, vignettes des rêves, boutons |
+| `sprites.js` | les petits dessins : âmes, vignettes des rêves, boutons |
 | `jeu.js` | les règles, les combats, les donjons, la sauvegarde |
 | `index.html` et `style.css` | la page et son apparence |

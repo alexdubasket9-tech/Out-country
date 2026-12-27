@@ -1,10 +1,9 @@
-// PETITS DESSINS : âmes, coeurs, vignettes des rêves, boutons de l'écran.
+// PETITS DESSINS : âmes, vignettes des rêves, boutons de l'écran.
 {
 const { R, forge, cache, mk, rite } = PIX;
 const S=(c,rows,x,y,p,k=1)=>rows.forEach((r,j)=>[...r].forEach((q,i)=>{const f=p[q];if(f)R(c,x+i*k,y+j*k,k,k,f)}));
 // Une âme : une flamme bleutée avec deux yeux. Une couleur par rareté.
 const soul=(c,x,y,f='#8ff3ee')=>c.drawImage(cache('ame'+f,()=>forge(16,20,P=>{P.e(8,13,5.4,5.4,f,{brille:1});P.t([[9,1],[12,8],[13,13],[3,13],[4,9],[7,6]],f,{lum:.1});P.e(8,14,3.4,3.4,'#ffffff',{ton:4});P.r(6,13,1,2,'#33406e');P.r(9,13,1,2,'#33406e')})),Math.round(x-4),Math.round(y-7));
-const heart=(c,x,y,f)=>c.drawImage(cache('coeur'+f,()=>forge(13,12,P=>{P.e(4,4.4,3,3,f,{brille:1});P.e(8.6,4.4,3,3,f,{brille:1});P.t([[1.2,5.4],[11.6,5.4],[6.4,11]],f)})),Math.round(x-2),Math.round(y-2));
 const joyau=(c,x,y)=>c.drawImage(cache('joyau',()=>forge(10,12,P=>{P.t([[5,1],[9,6],[5,11],[1,6]],'#ffd84a',{brille:1,lum:.05});P.l(3,5,5,2,'#ffffff');P.l(5,10,8,6,'#e0922a')})),Math.round(x-5),Math.round(y-8));
 // Les vignettes des 4 rêves, 48 x 42 : ciel en bandes, puis le décor de chaque monde.
 const ciel=(P,l,h)=>l.forEach((c,i)=>P.r(0,i*h,48,h,c));
@@ -29,5 +28,5 @@ const icone=n=>n=='rite'?rite(1):cache('icone,'+n,()=>mk(18,18,c=>{const p={w:'#
 const FRAGMENT=[(P,x,c)=>{P.e(x+6,7,5,5,c,{brille:1});P.e(x+6,7,1.9,1.9,'#17133a',{ton:2});P.r(x+11,6,2,3,c)},(P,x,c)=>{P.r(x+1,6,11,3,c);P.r(x+1,6,11,1,c=='#ffd84a'?'#fff3b0':'#8a84a8');P.r(x+5,4,2,7,c)},(P,x,c)=>{P.r(x+1,6,11,3,c);P.r(x+1,6,11,1,c=='#ffd84a'?'#fff3b0':'#8a84a8');P.r(x+4,9,3,4,c);P.r(x+9,9,3,3,c)}];
 const clef=n=>cache('clef'+n,()=>forge(46,16,P=>FRAGMENT.forEach((f,i)=>f(P,1+i*15,i<n?'#ffd84a':'#5a5478'))));
 const fragment=i=>cache('fragment'+i,()=>forge(16,16,P=>FRAGMENT[i](P,1,'#ffd84a')));
-Object.assign(PIX,{clef,fragment,icone,heart,soul,joyau,bio,mainOs});
+Object.assign(PIX,{clef,fragment,icone,soul,joyau,bio,mainOs});
 }

@@ -252,7 +252,7 @@ const vaDonjon = (seed, quete, niveau = 'normal') => {
   run = { G, mode: MODES[niveau], base: clamp(save.lvl, ...MODES[niveau].ennemis), faille: null, failles: 0, prochaine: rnd(...FAILLE.attente), garde: null, caches: [], ouverte: false, vus: new Set(), ames: [], objets: [], lueurs: 0, tues: 0, t0: time, vu: new Uint8Array(mw * mh), boss: null, fini: false, chances: SECONDES_CHANCES, retour: { x: H.x, y: H.y }, lieux: new Set() };
   const base = run.base; const autres = G.cells.filter(q => q.t === 'salle');
   const premier = !Object.keys(save.defunts).length; if (premier) { objs.push({ k: 'stele', x: H.x + 28, y: H.y, choix: true, q: G.cells[0] }); G.tresors.splice(G.tresors.findIndex(t => t.k === 'stele'), 1); } // au tout premier rêve, une des tombes est au départ
-  for (const t of G.tresors) objs.push({ k: t.k, x: t.x, y: t.y, q: t.q, hw: 7 }); // leurs cachettes sont choisies avec la carte, dans monde-grec.js
+  for (const t of G.tresors) objs.push({ k: t.k, x: t.x, y: t.y, q: t.q, hw: 7, choix: premier && t.k === 'stele' }); // leurs cachettes sont choisies avec la carte, dans monde-grec.js
   // Chaque lieu a ses gardiens. Près du départ ils sont moins nombreux, et les plus dangereux n'y sont pas.
   for (const q of autres) { const l = q.L.foes || []; if (!l.length) continue; const n = Math.max(2, l.length - (q.d < 2 ? 2 : q.d < 3 ? 1 : 0)) + plusDeMonde(), total = renfort(n); for (let i = 0; i < total; i++) { const k = l[i % l.length] === 'cerbere' && i >= l.length ? 'spartoi' : l[i % l.length], niv = base + plusLoin(q); foes.push(place(q, faitEnnemi(q.d >= (ENNEMIS[k].des || 0) || k === 'cerbere' ? k : 'satyre', niv, { q }))); } }
   for (const q of G.patrouilles) { const k = pick(['satyre', 'spartoi', 'harpie']), n = renfort(q.d < 3 ? 2 : 3); for (let i = 0; i < n; i++) foes.push(place(q, faitEnnemi(q.d < 2 ? 'satyre' : k, base + plusLoin(q), { q }))); }
@@ -343,10 +343,10 @@ const majEscortes = dt => { const e = run.garde; if (!run.G.escortes) return;
   if (e.i >= L.length - 1 && Math.hypot(pt(L.length - 1)[0] - v.x, pt(L.length - 1)[1] - v.y) < 8) arrive(e); };
 const feux = () => { if (run.G.escortes) { const n = run.G.escortes.filter(e => e.etat === 'fini').length, im = PIX.clef(n), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); $('feux').replaceChildren(c); $('feux').setAttribute('aria-label', `Fragments de clef : ${n} sur ${ESCORTES}`); return; }
   const n = run.G.flammes.filter(f => f.on).length; $('feux').innerHTML = run.G.flammes.map((f, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); $('feux').setAttribute('aria-label', `Flammes allumées : ${n} sur ${run.G.flammes.length}`); };
-// La toute première tombe : le joueur choisit une classe, et le hasard lui donne un de ses communs. Fermer sans choisir laisse la tombe intacte.
+// La toute première tombe ouverte, où qu'elle soit : le joueur choisit une classe, et le hasard lui donne un de ses communs. Fermer sans choisir laisse la tombe intacte.
 const communs = k => DEFUNTS.filter(d => d.classe === k && d.rarete === 'commun');
 const choixClasse = o => { ouvrir('Quelle classe t\'appelle ?', '<p>Ta première invocation sera tirée au hasard parmi les communs de la classe choisie. Tu trouveras les autres en rêve.</p>' + Object.entries(CLASSES).map(([k, c]) => `<button class="mode classe" data-f="classe" data-v="${k}" style="--c:${c.c}"><strong>${c.nom}</strong><span>${c.dit}</span><span class="duo">${communs(k).map(d => `<span><canvas data-d="${d.id}"></canvas>${d.nom}</span>`).join('<i>ou</i>')}</span></button>`).join(''));
-  portraits(); agir((f, v) => { if (f !== 'classe' || o.fait) return; o.id = pick(communs(v)).id; fermer(); ouvre(o); }); };
+  portraits(); agir((f, v) => { if (f !== 'classe' || o.fait) return; for (const e of objs) e.choix = false; o.id = pick(communs(v)).id; fermer(); ouvre(o); }); };
 const ouvre = o => { if ([...foes, ...run.caches].some(f => f.q === o.q && !f.mort)) { toast('Des ennemis la gardent encore'); return; } if (o.choix && !o.id) { choixClasse(o); return; } o.fait = true;
   const n = 12 + (Math.random() * 10 | 0), reste = objs.filter(e => e.k === o.k && !e.fait).length, nom = o.k === 'stele' ? 'tombe' : 'coffre'; lueurs(n); fxTexte(o.x, o.y - 26, `+${n}`, '#ffd84a');
   if (o.k === 'stele') { const id = o.id || tirage(); for (let i = 0; i < 14; i++) fx.push({ k: 'p', x: o.x, y: o.y - 8, vx: rnd(-40, 40), vy: rnd(-60, 0), t: .7, c: '#8ff3ee' }); gagneDefunt(id, o.x, o.y + 12); objectif(); } else { SON.prend(); gagneObjet(); }
@@ -727,7 +727,10 @@ const hud = () => { if (Math.abs(time - hudT) < .2) return; hudT = time; const c
 
 // ---------------- panneaux ----------------
 const panelOpen = () => !$('panel').hidden; let apres = null;
-const ouvrir = (titre, html, onClose) => { lacher(); $('ph').textContent = titre; $('pb').innerHTML = html; $('panel').hidden = false; $('onglets').hidden = true; $('close').textContent = 'Fermer'; apres = onClose || null; $('pb').scrollTop = 0; $('close').focus({ preventScroll: true }); };
+// Un panneau s'ouvre souvent sous le doigt encore posé sur le bouton A : le toucher doit commencer sur le panneau pour compter, sinon il choisirait à la place du joueur.
+let touche = false; $('panel').addEventListener('pointerdown', () => { touche = true; }, true);
+$('panel').addEventListener('click', e => { if (!touche && e.detail) { e.stopPropagation(); e.preventDefault(); } }, true); // detail vaut 0 au clavier
+const ouvrir = (titre, html, onClose) => { lacher(); touche = false; $('ph').textContent = titre; $('pb').innerHTML = html; $('panel').hidden = false; $('onglets').hidden = true; $('close').textContent = 'Fermer'; apres = onClose || null; $('pb').scrollTop = 0; $('close').focus({ preventScroll: true }); };
 const fermer = () => { if (!panelOpen()) return; $('panel').hidden = true; $('pb').innerHTML = ''; inp.tap = false; sauver(); const f = apres; apres = null; f && f(); };
 $('close').onclick = fermer; $('menu').onclick = () => { audio(); if (scene !== 'title' && fige <= 0) menuPause(); };
 const agir = f => { $('pb').onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) f(b.dataset.f, b.dataset.v, b); }; };

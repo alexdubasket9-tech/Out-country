@@ -15,11 +15,11 @@ Première version jouable :
   - les flammes : 5 flammes sacrées à trouver, puis à défendre contre 3 vagues de gardiens ;
   - les escortes : 3 villageois à raccompagner d'un village à l'autre. Ils ont des points de vie, se roulent en boule pendant les 2 embuscades du trajet, et donnent chacun un fragment de clef. S'ils tombent à zéro, ils rentrent chez eux et on peut recommencer ;
 - 2 fontaines par rêve, une assez près du départ et une loin : elles soignent l'équipe et sont le seul endroit pour rentrer au village ;
-- un vrai risque : les défunts (doublons compris) et l'équipement trouvés pendant un rêve ne sont gardés qu'en rentrant par une fontaine ou en battant le Minotaure. Tomber, ou fermer le jeu en plein rêve, les fait perdre ; les lueurs restent. Les ennemis ne lâchent pas de vie ;
+- un vrai risque : les défunts (doublons compris) et l'équipement trouvés pendant un rêve ne sont gardés qu'en rentrant par une fontaine ou en battant le Minotaure. Tomber, ou fermer le jeu en plein rêve, les fait perdre ; les lueurs restent, sauf en mode extrême. Les ennemis ne lâchent pas de vie ;
 - 3 modes de difficulté pour le monde grec, choisis juste après le monde (tout se règle dans `MODES` et `FAILLE`, dans `donnees.js`) :
-  - normal ;
-  - difficile : ennemis plus nombreux et plus forts, Minotaure renforcé, plus de lueurs et de meilleures chances de rareté pour l'équipement et les invocations ;
-  - extrême : encore plus dur et plus généreux, avec des failles (3 au maximum par rêve) qui s'ouvrent au hasard près du héros et déversent une horde de 14 ennemis. La battre rapporte 50 lueurs, fuir assez loin referme la faille ;
+  - normal : ennemis au niveau du héros, 25 au maximum. Pensé pour les niveaux 1 à 25 ;
+  - difficile : ennemis de niveau 26, à tenter à partir du niveau 25. Ils sont plus nombreux et plus forts, Minotaure renforcé, plus de lueurs et de meilleures chances de rareté pour l'équipement et les invocations ;
+  - extrême : ennemis de niveau 58, à tenter à partir du niveau 50 avec de l'équipement légendaire. Encore plus dur et plus généreux, avec des failles (3 au maximum par rêve) qui s'ouvrent au hasard près du héros et déversent une horde de 14 ennemis. La battre rapporte 50 lueurs, fuir assez loin referme la faille. Tomber y fait perdre aussi toutes les lueurs du rêve ;
 - des villageois cachés chez eux qui indiquent une flamme une fois sauvés, et une mini-carte qui se dévoile en explorant ;
 - des lieux composés : chaque lieu a son plan (tombes en rangées, vergers, tentes autour du feu...), les chemins restent dégagés, et un objet posé avant chaque passage annonce le lieu suivant ;
 - 3 coffres (équipement et lueurs) et 3 tombes (défunts et lueurs) par rêve, cachés loin les uns des autres, du plus proche au plus lointain ;
@@ -40,7 +40,7 @@ Première version jouable :
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;
 - des déplacements fluides : marche et course en 8 images, au rythme de la vitesse réelle de chaque personnage, et une animation de plongeon à l'esquive ;
-- pas d'expérience gagnée en combat : au village, on verse ses lueurs dans la barre du héros (salle de sport) pour monter de niveau, et chaque niveau donne 2 points de compétence ; l'équipement s'améliore aussi avec des lueurs ;
+- pas d'expérience gagnée en combat : au village, on verse ses lueurs dans la barre du héros (salle de sport) pour monter de niveau, et chaque niveau donne 2 points de compétence, jusqu'au niveau 100. La force des ennemis dépend du niveau du héros et du mode, plus du nombre de victoires ; l'équipement s'améliore aussi avec des lueurs ;
 - deux façons de renforcer un défunt : dépenser des lueurs, ou trouver son doublon en rêve (+1 niveau, sans limite).
 
 Pas encore construits : les 3 autres mondes (moderne, extraterrestre, post-apocalyptique enneigé), les autres défunts et la musique.

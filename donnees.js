@@ -17,6 +17,7 @@ const COFFRES = 3; // coffres par rêve : de l'équipement et quelques lueurs
 const TOMBES = 3; // tombes par rêve : un défunt à recruter et quelques lueurs
 // L'expérience ne se gagne pas en combat : au village, on verse ses lueurs dans la barre pour passer un niveau.
 const prixNiveau = n => 20 + n * 12; // lueurs pour passer du niveau n au suivant
+const NIVEAU_MAX = 100;
 const POINTS_NIVEAU = 2; // points de compétence donnés par niveau
 
 // Les 4 caractéristiques du héros. Chacune va de 0 à POINTS_MAX, et voici ce que rapporte UN point.
@@ -146,17 +147,24 @@ const EFFETS = {
   cercueil: { type: 'armure', nom: 'Cercueil piégé', v: [1, 2, 3], force: .6, dit: v => `chaque esquive laisse ${v} cercueil${v > 1 ? 's' : ''} qui explose${v > 1 ? 'nt' : ''} au contact d'un ennemi` },
 };
 
-// Les modes de difficulté du monde grec, choisis au moment de dormir. Le mode normal ne change rien.
-// niveau = niveaux en plus pour chaque ennemi, nombre = ennemis en plus dans chaque groupe (.25 = un quart), vie et degats = ceux des ennemis, bossVie et bossDegats = ceux du Minotaure,
+// Les modes de difficulté du monde grec, choisis au moment de dormir. 
+// ennemis = [mini, maxi] : les ennemis ont le niveau du héros, sans sortir de ces bornes. Loin du départ, ils ont jusqu'à 5 niveaux de plus (moins au tout début de l'aventure).
+// conseil = niveau du héros conseillé, risque = true : mourir fait perdre aussi les lueurs du rêve. nombre = ennemis en plus dans chaque groupe (.25 = un quart), vie et degats = ceux des ennemis, bossVie et bossDegats = ceux du Minotaure,
 // lueurs = lueurs données par les ennemis et le Minotaure, coffre et boss = chances de rareté des objets, defunts = chances de rareté des invocations, en %.
 const MODES = {
-  normal:    { nom: 'Normal',    c: '#7dffa0', dit: 'Le rêve tel que tu le connais.', nombre: 0, vie: 1, degats: 1, bossVie: 1, bossDegats: 1, lueurs: 1,
+  normal:    { nom: 'Normal',    c: '#7dffa0', dit: 'Le rêve tel que tu le connais.', ennemis: [1, 25], conseil: 'niveau 1 à 25', nombre: 0, vie: 1, degats: 1, bossVie: 1, bossDegats: 1, lueurs: 1,
     coffre: { commun: 50, rare: 30, epique: 15, legendaire: 5 }, boss: { commun: 0, rare: 55, epique: 33, legendaire: 12 }, defunts: { commun: 60, peu_commun: 27, rare: 10, epique: 3 } },
-  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', nombre: .25, vie: 1.2, degats: 1.2, bossVie: 1.25, bossDegats: 1.2, lueurs: 1.4,
+  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', ennemis: [26, 26], conseil: 'à partir du niveau 25, bien équipé', nombre: .25, vie: 1.1, degats: 1.05, bossVie: 1.05, bossDegats: 1.05, lueurs: 1.4,
     coffre: { commun: 35, rare: 35, epique: 21, legendaire: 9 }, boss: { commun: 0, rare: 42, epique: 38, legendaire: 20 }, defunts: { commun: 46, peu_commun: 31, rare: 16, epique: 7 } },
-  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', niveau: 2, nombre: .5, vie: 1.3, degats: 1.3, bossVie: 1.7, bossDegats: 1.45, lueurs: 1.7, failles: true,
+  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', ennemis: [58, 58], conseil: 'à partir du niveau 50, avec de l\'équipement légendaire', risque: true, nombre: .5, vie: 1.3, degats: 1.35, bossVie: 1.4, bossDegats: 1.4, lueurs: 1.7, failles: true,
     coffre: { commun: 20, rare: 36, epique: 29, legendaire: 15 }, boss: { commun: 0, rare: 28, epique: 42, legendaire: 30 }, defunts: { commun: 32, peu_commun: 33, rare: 23, epique: 12 } },
 };
+// Ce que chaque niveau ajoute aux ennemis et au Minotaure (.32 = +32 % de la valeur de départ par niveau).
+// bossVie2 : le Minotaure gagne de plus en plus de vie par niveau, pour rester abordable au début.
+const PAR_NIVEAU = { vie: .32, degats: .17, bossVie: .5, bossVie2: .0077, bossDegats: .165 };
+// Lueurs lâchées par un ennemi (environ un sur trois en lâche) et par le Minotaure, selon leur niveau. Elles montent moins vite que le prix des niveaux.
+const LUEURS_ENNEMI = n => 2 + n ** .7;
+const LUEURS_BOSS = n => 54 + n * 6;
 // Les failles du mode extrême : une déchirure s'ouvre près du héros, à un moment au hasard, et une horde en sort.
 // attente = secondes entre deux failles (au hasard entre les deux), max = failles par rêve, alerte = secondes pour se préparer, ennemis = taille de la horde, lueurs = récompense si elle est toute battue.
 const FAILLE = { attente: [90, 210], max: 3, alerte: 2.5, ennemis: 14, lueurs: 50 };
@@ -183,7 +191,7 @@ const ENNEMIS = {
   // Le gardien des Enfers : un seul par donjon, dans une salle éloignée.
   cerbere:  { nom: 'Cerbère', vie: 110, deg: 8, vit: 40, portee: 34, cad: 1.9, prep: .45, att: 'morsure', bond: true, feu: true, gros: true, haut: 40, eclats: ['#4a3a5e', '#e5484d', '#ffd84a'] },
 };
-const BOSS = { nom: 'Le Minotaure', vie: 2400, deg: 24, vit: 30 };
+const BOSS = { nom: 'Le Minotaure', vie: 800, deg: 16, vit: 30 };
 
 // ------------------------------------------------------------
 // LE VILLAGE, dessiné à la main. Une lettre = une case.

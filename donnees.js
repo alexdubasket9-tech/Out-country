@@ -94,16 +94,55 @@ const DEFUNTS = [
     dit: ['Je savais que tu viendrais me parler. Je l\'avais dit, mais bon, personne n\'écoute.', 'Demain il fera beau. Tu ne me crois pas, évidemment.'] },
 ];
 
-// Équipement : peu nombreux, les défunts restent le butin principal.
+// ------------------------------------------------------------
+// ÉQUIPEMENT : une arme et une armure. Chaque objet trouvé tire ses bonus et ses effets au hasard.
+// ------------------------------------------------------------
+// bonus = nombre de bonus de statistiques, effets = nombre d'effets d'attaque ou de défense,
+// coffre et boss = chances d'apparition en %, recycle = lueurs rendues au garage.
+const RARETES_OBJET = {
+  commun:     { nom: 'Commun',     c: '#c9c4d8', bonus: 1, effets: 0, coffre: 50, boss: 0,  recycle: 8 },
+  rare:       { nom: 'Rare',       c: '#4db0f5', bonus: 1, effets: 1, coffre: 30, boss: 55, recycle: 20 },
+  epique:     { nom: 'Épique',     c: '#d58af2', bonus: 1, effets: 2, coffre: 15, boss: 33, recycle: 45 },
+  legendaire: { nom: 'Légendaire', c: '#ffa53c', bonus: 2, effets: 3, coffre: 5,  boss: 12, recycle: 100 },
+};
+// Les pièces. depart = équipement de départ, sans bonus et jamais dans un coffre.
+// avant = ce que devient une pièce trouvée avant les raretés : bonus, effets, améliorations offertes pour ne rien perdre.
 const OBJETS = {
-  baton:    { nom: 'Bâton de marche', type: 'arme', deg: 0, desc: 'Trouvé dans l\'entrée.' },
-  faucille: { nom: 'Faucille de bronze', type: 'arme', deg: 4, desc: '+12 dégâts' },
-  lance:    { nom: 'Lance fendue', type: 'arme', deg: 2, portee: 9, desc: '+6 dégâts, frappe plus loin' },
-  sceptre:  { nom: 'Sceptre d\'Hadès', type: 'arme', deg: 1, reveil: 14, desc: '+3 dégâts, +14 dégâts au Réveil' },
-  pyjama:   { nom: 'Pyjama rayé', type: 'armure', vie: 0, desc: 'Aucune défense, confort maximal.' },
-  toge:     { nom: 'Toge épaisse', type: 'armure', vie: 18, desc: '+18 vie' },
-  cuirasse: { nom: 'Cuirasse de bronze', type: 'armure', vie: 34, desc: '+34 vie' },
-  cape:     { nom: 'Cape d\'Hermès', type: 'armure', vie: 10, vit: .12, desc: '+10 vie, marche 12 % plus vite' },
+  baton:    { nom: 'Bâton de marche', type: 'arme', rarete: 'commun', depart: 'Trouvé dans l\'entrée. Aucun bonus.' },
+  faucille: { nom: 'Faucille de bronze', type: 'arme', rarete: 'commun', avant: { s: ['degats'], m: [], n: 0 } },
+  lance:    { nom: 'Lance fendue', type: 'arme', rarete: 'rare', avant: { s: ['portee'], m: ['droite'], n: 1 } },
+  sceptre:  { nom: 'Sceptre d\'Hadès', type: 'arme', rarete: 'epique', avant: { s: ['reveil'], m: ['cercle', 'pluie'], n: 1 } },
+  cronos:   { nom: 'Faux de Cronos', type: 'arme', rarete: 'legendaire' },
+  pyjama:   { nom: 'Pyjama rayé', type: 'armure', rarete: 'commun', depart: 'Aucune défense, confort maximal.' },
+  toge:     { nom: 'Toge épaisse', type: 'armure', rarete: 'commun', avant: { s: ['vie'], m: [], n: 0 } },
+  cuirasse: { nom: 'Cuirasse de bronze', type: 'armure', rarete: 'rare', avant: { s: ['vie'], m: ['onde'], n: 0 } },
+  cape:     { nom: 'Cape d\'Hermès', type: 'armure', rarete: 'epique', avant: { s: ['marche'], m: ['esquives', 'os'], n: 2 } },
+  egide:    { nom: 'Égide d\'Athéna', type: 'armure', rarete: 'legendaire' },
+};
+// Les bonus de statistiques. v = valeur en commun, rare, épique, légendaire.
+const BONUS = {
+  degats:   { type: 'arme', v: [4, 6, 8, 10], dit: v => `+${v * FORCE_FAUX} dégâts` },
+  vitesse:  { type: 'arme', v: [.06, .1, .14, .18], dit: v => `-${Math.round(v * 100)} % d'attente entre deux coups` },
+  portee:   { type: 'arme', v: [6, 9, 11, 13], dit: v => `+${Math.round(v / 24 * 100)} % de portée` },
+  reveil:   { type: 'arme', v: [8, 11, 14, 20], dit: v => `+${v} dégâts au Réveil` },
+  vie:      { type: 'armure', v: [18, 34, 46, 60], dit: v => `+${v} vie` },
+  marche:   { type: 'armure', v: [.05, .08, .12, .15], dit: v => `+${Math.round(v * 100)} % de vitesse de marche` },
+  soin:     { type: 'armure', v: [.15, .25, .35, .5], dit: v => `+${Math.round(v * 100)} % de soins aux invocations` },
+  esquive:  { type: 'armure', v: [.08, .12, .16, .2], dit: v => `-${Math.round(v * 100)} % d'attente de l'esquive` },
+};
+// Les effets. v = valeur en rare, épique, légendaire. force = part des dégâts de la faux infligée par chaque projectile.
+// Tous les effets d'une arme partent en même temps que le coup de faux.
+const SUITE = .25; // quand plusieurs projectiles d'une même salve touchent le même ennemi, les suivants font 25 % de leurs dégâts
+const EFFETS = {
+  large:    { type: 'arme', nom: 'Grande faux', v: [1.35, 1.55, 1.8], dit: v => `coup ${Math.round((v - 1) * 100)} % plus large` },
+  droite:   { type: 'arme', nom: 'Faux lancée', v: [.5, .6, .7], dit: v => `une faux part tout droit et traverse les ennemis (${Math.round(v * 100)} % des dégâts)` },
+  cercle:   { type: 'arme', nom: 'Ronde de faux', v: [1, 2, 3], force: .14, dit: v => `${v} faux tourne${v > 1 ? 'nt' : ''} en s'éloignant pendant 5 secondes` },
+  pluie:    { type: 'arme', nom: 'Pluie de faux', v: [3, 5, 8], force: .25, dit: v => `${v} faux partent dans des directions au hasard` },
+  onde:     { type: 'armure', nom: 'Onde de choc', v: [55, 70, 85], dit: () => 'chaque coup reçu repousse les ennemis proches' },
+  esquives: { type: 'armure', nom: 'Esquives en réserve', v: [2, 3, 4], dit: v => `jusqu'à ${v} esquives d'affilée` },
+  os:       { type: 'armure', nom: 'Ossements', v: [2, 6, 10], force: .2, dit: v => `chaque esquive projette ${v} os` },
+  partage:  { type: 'armure', nom: 'Sang partagé', v: [.06, .09, .12], dit: v => `chaque coup reçu rend ${Math.round(v * 100)} % de vie à tes invocations` },
+  cercueil: { type: 'armure', nom: 'Cercueil piégé', v: [1, 2, 3], force: .6, dit: v => `chaque esquive laisse ${v} cercueil${v > 1 ? 's' : ''} qui explose${v > 1 ? 'nt' : ''} au contact d'un ennemi` },
 };
 
 // Les 4 rêves. Un seul est construit pour l'instant.

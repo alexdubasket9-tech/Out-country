@@ -19,12 +19,19 @@ const mulberry = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>
 // ---------------- sauvegarde ----------------
 const KEY = 'defunts-save-1';
 const neuf = (gen = 0) => ({ v: 1, gen, t: 0, intro: false, lvl: 1, xp: 0, pts: POINTS_NIVEAU, stats: Object.fromEntries(Object.keys(STATS).map(k => [k, 0])),
-  lueurs: 0, defunts: {}, equipe: [], objets: { baton: 0, pyjama: 0 }, arme: 'baton', armure: 'pyjama', victoires: 0, reves: 0, son: true });
+  lueurs: 0, defunts: {}, equipe: [], sac: [{ u: 'baton', id: 'baton', s: [], m: [], n: 0 }, { u: 'pyjama', id: 'pyjama', s: [], m: [], n: 0 }], jetes: [], arme: 'baton', armure: 'pyjama', victoires: 0, reves: 0, son: true });
 const entier = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.floor(+v), a, b) : d;
 // Anciennes parties : les étoiles deviennent des niveaux, au moins un par doublon déjà trouvé, sans jamais affaiblir personne.
 const sansEtoiles = (l, et, dbl) => Math.max(l + et * (et + 1) / 2 + dbl, Math.ceil(((1 + (l - 1) * .12) * (1 + et * .15) - 1) / .12 - 1e-9) + 1);
 // Parties d'avant Puissance, Vitalité, Esprit et Invocateur : tous les points dépensés sont rendus, à répartir de nouveau.
 let rendus = false;
+// Le sac : u = numéro unique, id = pièce, s = bonus, m = effets, n = améliorations. jetes = numéros déjà recyclés.
+const RANGS = Object.keys(RARETES_OBJET), rang = p => RANGS.indexOf(OBJETS[p.id].rarete), rarete = p => RARETES_OBJET[OBJETS[p.id].rarete];
+const choixDe = (table, id) => Object.keys(table).filter(k => table[k].type === OBJETS[id].type);
+const piecePropre = p => { if (!p || !Object.hasOwn(OBJETS, p.id) || !/^[\w-]{1,32}$/.test(p.u)) return null; const O = OBJETS[p.id], r = RARETES_OBJET[O.rarete];
+  const garde = (l, table, n) => { const c = choixDe(table, p.id), v = (Array.isArray(l) ? l : []).filter(k => c.includes(k)); return O.depart ? [] : [...new Set([...v, ...c])].slice(0, n); };
+  return { u: String(p.u), id: p.id, s: garde(p.s, BONUS, r.bonus), m: garde(p.m, EFFETS, r.effets), n: entier(p.n, 0, 12, 0) }; };
+let converti = false; // équipement d'avant les raretés : converti sans rien perdre
 const propre = o => { // relit une sauvegarde sans jamais faire confiance à son contenu
   const s = neuf(); if (!o || typeof o !== 'object') return s;
   s.gen = entier(o.gen, 0, 1e6, 0); s.t = entier(o.t, 0, 1e15, 0); s.intro = !!o.intro; s.son = o.son !== false;
@@ -35,9 +42,10 @@ const propre = o => { // relit une sauvegarde sans jamais faire confiance à son
   s.pts = Math.max(0, s.lvl * POINTS_NIVEAU - used);
   for (const d of DEFUNTS) { const q = o.defunts?.[d.id]; if (q) s.defunts[d.id] = { lvl: sansEtoiles(entier(q.lvl, 1, 1e6, 1), entier(q.et, 0, 5, 0), entier(q.dbl, 0, 99, 0)) }; }
   s.equipe = [...new Set(Array.isArray(o.equipe) ? o.equipe : [])].filter(id => s.defunts[id]).slice(0, MAX_EQUIPE);
-  for (const k in OBJETS) if (o.objets && k in o.objets) s.objets[k] = entier(o.objets[k], 0, 9, 0);
-  if (OBJETS[o.arme]?.type === 'arme' && o.arme in s.objets) s.arme = o.arme;
-  if (OBJETS[o.armure]?.type === 'armure' && o.armure in s.objets) s.armure = o.armure;
+  let sac = o.sac; if (!Array.isArray(sac)) { sac = []; for (const id in OBJETS) if (o.objets && Object.hasOwn(o.objets, id)) { const a = OBJETS[id].avant, n = entier(o.objets[id], 0, 9, 0); sac.push(a ? { ...a, u: id, id, n: n + a.n } : { u: id, id, n }); if (a) converti = true; } }
+  s.jetes = [...new Set((Array.isArray(o.jetes) ? o.jetes : []).filter(u => typeof u === 'string'))].slice(-300);
+  for (const p of sac.slice(0, 500).map(piecePropre)) { if (!p || s.jetes.includes(p.u)) continue; const i = s.sac.findIndex(q => q.u === p.u); if (i < 0) s.sac.push(p); else s.sac[i] = p; }
+  for (const t of ['arme', 'armure']) { const p = s.sac.find(q => q.u === o[t]); if (p && OBJETS[p.id].type === t) s[t] = p.u; }
   return s;
 };
 // Deux appareils : on garde le meilleur des deux, rien ne se perd.
@@ -47,7 +55,9 @@ const fusion = (a, b) => {
   const h = o.lvl > n.lvl ? o : n; s.lvl = h.lvl; s.xp = h.xp; s.stats = { ...h.stats }; s.pts = h.pts;
   for (const k of ['lueurs', 'victoires', 'reves']) s[k] = Math.max(a[k], b[k]);
   for (const id in o.defunts) { const p = o.defunts[id], q = s.defunts[id]; if (!q || p.lvl > q.lvl) s.defunts[id] = { ...p }; }
-  for (const k in o.objets) s.objets[k] = Math.max(o.objets[k], s.objets[k] || 0);
+  s.jetes = [...new Set([...o.jetes, ...s.jetes])].slice(-300); s.sac = s.sac.filter(p => !s.jetes.includes(p.u));
+  for (const p of o.sac) { const q = s.sac.find(z => z.u === p.u); if (q) q.n = Math.max(q.n, p.n); else if (!s.jetes.includes(p.u)) s.sac.push({ ...p }); }
+  for (const [t, d] of [['arme', 'baton'], ['armure', 'pyjama']]) if (!s.sac.some(p => p.u === s[t])) s[t] = d;
   s.intro = a.intro || b.intro; return s;
 };
 let save = neuf();
@@ -124,11 +134,14 @@ $('talk').addEventListener('click', suite);
 
 // ---------------- le héros et l'équipe ----------------
 const xpHero = () => prixNiveau(save.lvl); // l'expérience ne se gagne pas en combat : ce sont des lueurs versées à la salle de sport
-const calc = () => { const s = save.stats, a = OBJETS[save.arme], b = OBJETS[save.armure], na = save.objets[save.arme], nb = save.objets[save.armure];
-  return { vie: 70 + save.lvl * 6 + s.vitalite * PAR_POINT.vie + b.vie + (b.vie ? nb * 6 : 0), deg: Math.round((8 + save.lvl + a.deg + na * 2) * FORCE_FAUX * (1 + s.puissance * PAR_POINT.degats)), portee: 24 + (a.portee || 0),
-    vit: 62 * (1 + (b.vit || 0)), soin: 1 + s.esprit * PAR_POINT.soin, releve: Math.min(1, .6 + s.esprit * PAR_POINT.releve), reveil: 16 + (a.reveil || 0) }; };
-// Secondes d'attente entre deux actions, selon la Puissance et l'Esprit.
-const attente = () => ({ attaque: LATENCE.attaque * (1 - save.stats.puissance * PAR_POINT.attenteFaux), esquive: LATENCE.esquive, reveil: LATENCE.reveil * (1 - save.stats.esprit * PAR_POINT.attenteReveil) });
+const porte1 = t => save.sac.find(p => p.u === save[t]); // la pièce portée : 'arme' ou 'armure'
+const bonus = k => { const p = porte1(BONUS[k].type); return p.s.includes(k) ? BONUS[k].v[rang(p)] : 0; };
+const effet = k => { const p = porte1(EFFETS[k].type); return p.m.includes(k) ? EFFETS[k].v[rang(p) - 1] : 0; }; // 0 = l'effet n'est pas porté
+const calc = () => { const s = save.stats;
+  return { vie: 70 + save.lvl * 6 + s.vitalite * PAR_POINT.vie + bonus('vie') + porte1('armure').n * 6, deg: Math.round((8 + save.lvl + bonus('degats') + porte1('arme').n * 2) * FORCE_FAUX * (1 + s.puissance * PAR_POINT.degats)), portee: (24 + bonus('portee')) * (effet('large') || 1),
+    vit: 62 * (1 + bonus('marche')), soin: 1 + s.esprit * PAR_POINT.soin + bonus('soin'), esquives: effet('esquives') || 1, releve: Math.min(1, .6 + s.esprit * PAR_POINT.releve), reveil: 16 + bonus('reveil') }; };
+// Secondes d'attente entre deux actions, selon la Puissance, l'Esprit et l'équipement.
+const attente = () => ({ attaque: LATENCE.attaque * (1 - save.stats.puissance * PAR_POINT.attenteFaux) * (1 - bonus('vitesse')), esquive: LATENCE.esquive * (1 - bonus('esquive')), reveil: LATENCE.reveil * (1 - save.stats.esprit * PAR_POINT.attenteReveil) });
 const capacite = () => PALIERS_INVOCATEUR.filter(p => save.stats.invocateur >= p).length; // invocations que l'on peut emmener
 // Si l'Invocateur a baissé, les derniers de l'équipe restent au village.
 const ajusteEquipe = () => { save.equipe.length = Math.min(save.equipe.length, capacite()); };
@@ -148,9 +161,11 @@ const tirage = (fort) => { const roll = () => { const l = DEFUNTS.filter(d => !f
 
 // ---------------- monde ----------------
 let scene = 'title', map = null, mw = 0, mh = 0, layer = null, time = 0, run = null, fige = 0, gel = 0, secousse = 0;
-const H = { x: 0, y: 0, hp: 100, max: 100, dir: 'd', ax: 0, ay: 1, pas: 0, cd: 0, dash: 0, glisse: 0, trace: 0, dcd: 0, inv: 0, swing: 0, hw: 4,
+const H = { x: 0, y: 0, hp: 100, max: 100, dir: 'd', ax: 0, ay: 1, pas: 0, cd: 0, dash: 0, glisse: 0, trace: 0, dcd: 0, esq: 1, // esq : esquives en réserve, dcd : attente de la prochaine
+  inv: 0, swing: 0, hw: 4,
   faux: 0, fauxD: .42, sens: 1, // la faux : temps restant, durée, sens du balayage (il alterne)
   rcd: 0, rite: 0, riteFait: false, tampon: 0 }; // Réveil : recharge et geste en cours. tampon : un appui juste avant la fin de la recharge compte
+let lames = [], pieges = []; // les faux et les os lancés par l'équipement, les cercueils piégés
 let allies = [], foes = [], shots = [], items = [], fx = [], objs = [], habitants = [];
 const cam = { x: 0, y: 0 };
 const solideVillage = c => 'THLBMS~'.includes(c), solideInt = c => '#lbp'.includes(c);
@@ -176,7 +191,7 @@ const regarde = (e, x, y) => { if (Math.abs(x) > Math.abs(y) * ('lr'.includes(e.
 const couche = () => { layer = scene === 'village' ? PIX.solVillage(map) : PIX.solMaison(map); };
 const peupler = () => { const lieux = [[9, 7], [6, 9], [15, 9], [6, 12], [12, 13], [18, 9], [9, 15], [14, 6], [22, 8], [5, 14]];
   habitants = Object.keys(save.defunts).map((id, i) => { const [x, y] = lieux[i % lieux.length]; return { id, x: x * TS + 8, y: y * TS + 10, hx: x * TS + 8, hy: y * TS + 10, dir: 'd', t: rnd(0, 3), act: 'pause', vx: 0, vy: 0, pas: 0, hw: 4, n: 0 }; }); };
-const vaVillage = (x, y) => { scene = 'village'; map = VILLAGE; mh = map.length; mw = map[0].length; couche(); H.x = x; H.y = y; allies = []; foes = []; shots = []; items = []; fx = []; objs = []; run = null; peupler(); camera(true); objectif(); };
+const vaVillage = (x, y) => { scene = 'village'; map = VILLAGE; mh = map.length; mw = map[0].length; couche(); H.x = x; H.y = y; allies = []; foes = []; shots = []; lames = []; pieges = []; items = []; fx = []; objs = []; run = null; peupler(); camera(true); objectif(); };
 const vaMaison = (lit) => { scene = 'maison'; map = INTERIEUR; mh = map.length; mw = map[0].length; couche(); H.x = lit ? 58 : 80; H.y = lit ? 62 : 118; H.dir = lit ? 'd' : 'u'; H.max = calc().vie; H.hp = H.max; camera(true); objectif(); };
 let but = '';
 const objectif = () => { let t = ''; const n = Object.keys(save.defunts).length;
@@ -212,8 +227,8 @@ const plusLoin = q => Math.min(5, q.d / 2 | 0); // niveaux en plus quand on s'é
 const tireQuete = () => QUETE !== 'hasard' ? QUETE : Math.random() < .5 ? 'escortes' : 'flammes';
 const vaDonjon = (seed, quete) => {
   scene = 'donjon'; ajusteEquipe(); const G = genere(seed ?? (Math.random() * 2 ** 31 | 0)); if ((quete || tireQuete()) === 'escortes') GRECE.escortes(G); map = G.m; mw = G.w; mh = G.h; save.reves++;
-  allies = []; foes = []; shots = []; items = []; fx = []; objs = []; const c = calc();
-  Object.assign(H, { faux: 0, rcd: 0, rite: 0, tampon: 0, x: G.cells[0].cx * TS + 8, y: G.cells[0].cy * TS + 8, max: c.vie, hp: c.vie, cd: 0, dash: 0, dcd: 0, inv: 1, dir: 'd' });
+  allies = []; foes = []; shots = []; lames = []; pieges = []; items = []; fx = []; objs = []; const c = calc();
+  Object.assign(H, { faux: 0, rcd: 0, rite: 0, tampon: 0, x: G.cells[0].cx * TS + 8, y: G.cells[0].cy * TS + 8, max: c.vie, hp: c.vie, cd: 0, dash: 0, dcd: 0, esq: c.esquives, inv: 1, dir: 'd' });
   run = { G, garde: null, caches: [], ouverte: false, vus: new Set(), ames: [], lueurs: 0, tues: 0, t0: time, vu: new Uint8Array(mw * mh), boss: null, fini: false, chances: SECONDES_CHANCES, retour: { x: H.x, y: H.y }, lieux: new Set() };
   const base = 1 + save.victoires * 3; const autres = G.cells.filter(q => q.t === 'salle');
   const premier = !Object.keys(save.defunts).length; if (premier) { objs.push({ k: 'stele', x: H.x + 28, y: H.y, id: 'lysandre', q: G.cells[0] }); G.tresors.splice(G.tresors.findIndex(t => t.k === 'stele'), 1); } // au tout premier rêve, une des tombes est au départ
@@ -287,8 +302,14 @@ const ouvre = o => { if ([...foes, ...run.caches].some(f => f.q === o.q && !f.mo
   if (o.k === 'stele') { const id = o.id || tirage(); for (let i = 0; i < 14; i++) fx.push({ k: 'p', x: o.x, y: o.y - 8, vx: rnd(-40, 40), vy: rnd(-60, 0), t: .7, c: '#8ff3ee' }); gagneDefunt(id, o.x, o.y + 12); objectif(); } else { SON.prend(); gagneObjet(); }
   if (o.id) toast('Il se bat à tes côtés. À toi de frapper avec la faux', '#fff', 4500); else toast(reste ? `Encore ${reste} ${nom}${reste > 1 ? 's' : ''} à trouver` : o.k === 'stele' ? 'C\'était la dernière tombe' : 'C\'était le dernier coffre', '#fff', 3800); };
 const lueurs = n => { save.lueurs += n; if (run) run.lueurs += n; };
-// Une pièce d'équipement pas encore trouvée ; quand elles le sont toutes, l'une d'elles s'améliore.
-const gagneObjet = () => { const l = Object.keys(OBJETS).filter(k => !(k in save.objets)); if (!l.length) { const m = Object.keys(save.objets).filter(k => !['baton', 'pyjama'].includes(k) && save.objets[k] < 9); if (!m.length) { lueurs(25); toast('+25 lueurs', '#ffd84a'); return; } const k = pick(m); save.objets[k]++; toast(`${OBJETS[k].nom} passe à +${save.objets[k]}`, '#ffd84a', 3800); sauver(); return; } const k = pick(l), o = OBJETS[k]; save.objets[k] = 0; const cur = save[o.type]; if (cur === 'baton' || cur === 'pyjama') { save[o.type] = k; const v = calc().vie; H.hp += Math.max(0, v - H.max); H.max = v; toast(`${o.nom} équipé : ${o.desc}`, '#ffd84a', 3800); } else toast(`${o.nom} trouvé, à équiper au garage`, '#ffd84a', 3800); sauver(); };
+// Un objet neuf : la rareté d'abord (chances dans RARETES_OBJET), puis arme ou armure, puis ses bonus et ses effets au hasard.
+const melange = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [l[i], l[k]] = [l[k], l[i]]; } return l; };
+const tireObjet = d => { let k = Math.random() * RANGS.reduce((t, r) => t + RARETES_OBJET[r][d], 0), rar = RANGS.find(r => (k -= RARETES_OBJET[r][d]) < 0) || RANGS[1]; const type = pick(['arme', 'armure']);
+  const id = pick(Object.keys(OBJETS).filter(i => OBJETS[i].rarete === rar && OBJETS[i].type === type && !OBJETS[i].depart)), r = RARETES_OBJET[rar];
+  return { u: Date.now().toString(36) + '-' + (Math.random() * 1e9 | 0).toString(36), id, s: melange(choixDe(BONUS, id)).slice(0, r.bonus), m: melange(choixDe(EFFETS, id)).slice(0, r.effets), n: 0 }; };
+const gagneObjet = (d = 'coffre') => { const p = tireObjet(d), O = OBJETS[p.id], r = rarete(p); save.sac.push(p); const mieux = !!OBJETS[porte1(O.type).id].depart; if (mieux) { save[O.type] = p.u; const v = calc().vie; H.hp += Math.max(0, v - H.max); H.max = v; }
+  if (rang(p) > 1) { SON.fin(); for (let i = 0; i < 24; i++) fx.push({ k: 'p', x: H.x + rnd(-10, 10), y: H.y - 6, vx: rnd(-45, 45), vy: rnd(-90, -20), t: rnd(.4, 1), c: pick([r.c, '#ffffff']) }); }
+  toast(`${O.nom} (${r.nom.toLowerCase()}) ${mieux ? 'sur toi' : 'dans ton sac, à comparer au garage'}`, r.c, 4600); sauver(); };
 
 // champ de distance vers le héros : les ennemis et l'équipe contournent les murs
 let field = null, fT = 0;
@@ -298,18 +319,20 @@ const pasDe = e => { const v = field[(e.x / TS | 0) + (e.y / TS | 0) * mw]; retu
 
 // ---------------- combat ----------------
 const fxTexte = (x, y, s, c) => fx.push({ k: 't', x: x - s.length * 2, y, vy: -16, t: .8, s: String(s), c });
-const blesse = (f, n, src, crit) => { if (f.mort || f.hp <= 0) return; if (f.boss && f.dort) return; const chant = allies.some(a => a.id === 'melitta' && !a.ko) && src !== H ? 1.2 : 1; n = n * chant * rnd(.88, 1.12); f.hp -= n; if (f.flash < -.22) f.flash = .07; f.dort = false; fxTexte(f.x + rnd(-4, 4), f.y - (f.boss ? 46 : 24), Math.max(1, Math.round(n)), src === H ? '#fff' : '#8ff3ee');
-  if (!f.boss) { const l = dist(f, src) || 1, k = src === H ? 130 : 35; f.kx = (f.x - src.x) / l * k; f.ky = (f.y - src.y) / l * k; } if (src === H) SON.touche(); if (f.hp <= 0) meurt(f); };
+// o : un coup venu de l'équipement, { c: couleur, k: force du recul }. Ses dégâts rapprochés s'additionnent en un seul nombre.
+const blesse = (f, n, src, o) => { if (f.mort || f.hp <= 0) return; if (f.boss && f.dort) return; const chant = allies.some(a => a.id === 'melitta' && !a.ko) && src !== H && !o ? 1.2 : 1; n = n * chant * rnd(.88, 1.12); f.hp -= n; if (f.flash < -.22) f.flash = .07; f.dort = false;
+  if (o && f.note?.t > .4) { f.note.n += n; f.note.s = String(Math.round(f.note.n)); } else { fxTexte(f.x + rnd(-4, 4), f.y - (f.boss ? 46 : 24), Math.max(1, Math.round(n)), src === H ? '#fff' : o ? o.c : '#8ff3ee'); if (o) { f.note = fx[fx.length - 1]; f.note.n = n; } }
+  if (!f.boss) { const l = dist(f, src) || 1, k = o ? o.k : src === H ? 130 : 35; f.kx = (f.x - src.x) / l * k; f.ky = (f.y - src.y) / l * k; } if (src === H) SON.touche(); if (f.hp <= 0) meurt(f); };
 const meurt = f => { f.mort = true; run.tues++; for (let i = 0; i < (f.boss ? 50 : 9); i++) fx.push({ k: 'p', x: f.x, y: f.y - 8, vx: rnd(-60, 60), vy: rnd(-80, 10), t: rnd(.4, f.boss ? 1.4 : .7), c: pick(f.boss ? ['#7b2d8e', '#17133a', '#fff'] : ENNEMIS[f.type].eclats) });
   if (f.boss) return victoire(f);
   const k = Math.random(); if (k < .32) items.push({ k: 'lueur', x: f.x, y: f.y, n: 2 + f.niv }); else if (k < .46) items.push({ k: 'coeur', x: f.x, y: f.y }); if (f.type === 'cerbere') { items.push({ k: 'coeur', x: f.x - 6, y: f.y }); secousse = .3; } if (Math.random() < .02) items.push({ k: 'ame', x: f.x + 6, y: f.y, id: tirage() }); };
-const frappeCible = (c, n) => { if (c === H) { if (H.inv > 0 || H.dash > 0) return; H.hp -= n; H.inv = .55; secousse = .15; SON.aie(); fxTexte(H.x, H.y - 28, Math.round(n), '#ff9db8'); if (H.hp <= 0) tombe(); } else if (run.garde && c === run.garde.v) { if (c.inv > 0) return; n *= c.boule ? .5 : 1; c.hp -= n; c.inv = .3; fxTexte(c.x, c.y - 28, Math.max(1, Math.round(n)), '#ffd84a'); if (c.hp <= 0) echoue(run.garde); } else { if (c.ko || c.inv > 0) return; c.hp -= n; c.inv = .3; if (c.hp <= 0) { c.hp = 0; c.ko = 18; fx.push({ k: 'o', x: c.x, y: c.y - 6, r: 14, t: .3, c: '#8ff3ee' }); } } };
+const frappeCible = (c, n) => { if (c === H) { if (H.inv > 0 || H.dash > 0) return; H.hp -= n; H.inv = .55; secousse = .15; SON.aie(); fxTexte(H.x, H.y - 28, Math.round(n), '#ff9db8'); if (H.hp <= 0) tombe(); else surCoup(); } else if (run.garde && c === run.garde.v) { if (c.inv > 0) return; n *= c.boule ? .5 : 1; c.hp -= n; c.inv = .3; fxTexte(c.x, c.y - 28, Math.max(1, Math.round(n)), '#ffd84a'); if (c.hp <= 0) echoue(run.garde); } else { if (c.ko || c.inv > 0) return; c.hp -= n; c.inv = .3; if (c.hp <= 0) { c.hp = 0; c.ko = 18; fx.push({ k: 'o', x: c.x, y: c.y - 6, r: 14, t: .3, c: '#8ff3ee' }); } } };
 const tombe = () => { if (run.fini) return; run.fini = true; H.hp = 0; fige = 1.1; const r = run; setTimeout(() => { if (run !== r || scene !== 'donjon') return; run.chances > 0 ? seReleve() : bilan(false); }, 1000); };
 // Seconde chance : retour à la dernière source. Les ennemis regagnent leur camp, et le Minotaure retrouve ses forces.
-const seReleve = () => { run.chances--; run.fini = false; if (run.garde) rentre(run.garde); foes = foes.filter(f => !run.G.flammes.includes(f.q)); for (const f of run.G.flammes) if (!f.on && f.vague !== undefined) { f.vague = undefined; f.g.on = false; } Object.assign(H, { ...run.retour, hp: H.max, inv: 1.5, dash: 0, faux: 0, rite: 0 }); shots = []; const b = run.boss; if (!b.dort) { foes = foes.filter(f => f === b || f.q !== b.q); Object.assign(b, { hp: b.max, dort: true, rage: false, etat: 'marche', cd: 1.6, wind: 0, x: b.x0, y: b.y0 }); for (const l of map) for (let x = 0; x < l.length; x++) if (l[x] === 3) l[x] = 1; }
+const seReleve = () => { run.chances--; run.fini = false; if (run.garde) rentre(run.garde); foes = foes.filter(f => !run.G.flammes.includes(f.q)); for (const f of run.G.flammes) if (!f.on && f.vague !== undefined) { f.vague = undefined; f.g.on = false; } Object.assign(H, { ...run.retour, hp: H.max, inv: 1.5, dash: 0, faux: 0, rite: 0 }); shots = []; lames = []; pieges = []; const b = run.boss; if (!b.dort) { foes = foes.filter(f => f === b || f.q !== b.q); Object.assign(b, { hp: b.max, dort: true, rage: false, etat: 'marche', cd: 1.6, wind: 0, x: b.x0, y: b.y0 }); for (const l of map) for (let x = 0; x < l.length; x++) if (l[x] === 3) l[x] = 1; }
   for (const f of foes) if (!f.mort && !f.dort && f !== b) Object.assign(f, { dort: true, x: f.x0 ?? f.x, y: f.y0 ?? f.y, wind: 0, kx: 0, ky: 0 }); allies.forEach((a, i) => Object.assign(a, { ko: 0, hp: a.max, x: H.x + (i % 2 ? 9 : -9), y: H.y + 6 })); flot(); camera(true);
   toast(run.chances ? 'Tu te relèves. Encore une chance après celle-ci' : 'Tu te relèves. C\'est ta dernière chance', '#ff9db8', 4200); };
-const victoire = b => { run.fini = true; run.gagne = true; for (const f of foes) if (!f.mort) { f.mort = true; } shots = []; for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) if (map[y][x] === 3) map[y][x] = 1; secousse = .6; SON.fin(); save.victoires++; lueurs(60); gagneDefunt(tirage(true), b.x, b.y); if (Math.random() < .6) gagneObjet(); sauver(); setTimeout(() => bilan(true), 3600); };
+const victoire = b => { run.fini = true; run.gagne = true; for (const f of foes) if (!f.mort) { f.mort = true; } shots = []; lames = []; pieges = []; for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) if (map[y][x] === 3) map[y][x] = 1; secousse = .6; SON.fin(); save.victoires++; lueurs(60); gagneDefunt(tirage(true), b.x, b.y); if (Math.random() < .6) gagneObjet('boss'); sauver(); setTimeout(() => bilan(true), 3600); };
 const allieKo = () => allies.filter(a => a.ko);
 // La faux spectrale apparaît, balaie tout l'arc touché, et se dissipe.
 const sortFaux = () => { H.sens = -H.sens; H.faux = H.fauxD; SON.faux(); };
@@ -319,17 +342,42 @@ const entaille = f => { const y = f.y - (f.boss ? 16 : 9); fx.push({ k: 'c', x: 
 // L'esquive : il plonge (DASH secondes), laisse des silhouettes derrière lui, puis freine en glissant s'il ne repart pas.
 const DASH = .2, poseDash = () => H.dash > DASH * .7 ? 'd0' : 'd1';
 const nuage = (n, force) => { const c = Math.atan2(-H.ay, -H.ax); for (let i = 0; i < n; i++) { const a = c + rnd(-1, 1), q = rnd(.2, 1) * force, t = rnd(.25, .5); fx.push({ k: 'f', x: H.x + rnd(-3, 3), y: H.y - 1, vx: Math.cos(a) * q, vy: Math.sin(a) * q * .6 - 8, t, d: t, r: rnd(2, 4) }); } };
-const majHeros = (dt, C) => { let [x, y] = axe(); const v = Math.hypot(x, y); if (H.cd > 0 && H.cd <= dt && scene === 'donjon') SON.pret(); H.cd -= dt; H.dcd -= dt; H.rcd -= dt; H.tampon -= dt; H.inv -= dt; H.swing -= dt; H.glisse -= dt; majFaux(dt); if (inp.tap) H.tampon = .3;
+const majHeros = (dt, C) => { let [x, y] = axe(); const v = Math.hypot(x, y); if (H.cd > 0 && H.cd <= dt && scene === 'donjon') SON.pret(); H.cd -= dt; majEsquives(dt, C); H.rcd -= dt; H.tampon -= dt; H.inv -= dt; H.swing -= dt; H.glisse -= dt; majFaux(dt); if (inp.tap) H.tampon = .3;
   if (H.rite > 0) { H.rite -= dt; if (!H.riteFait && H.rite <= RITE - TOUCHE_SOL) { H.riteFait = true; reveil(C); } inp.b = inp.c = false; return; }
   if (v > .1 && H.dash <= 0) { H.ax = x / v; H.ay = y / v; if (H.swing <= 0) regarde(H, x, y); }
-  if (scene === 'donjon') { if (inp.b && H.dcd <= 0) { H.dash = DASH; H.trace = 0; H.dcd = LATENCE.esquive; regarde(H, H.ax, H.ay); nuage(10, 60); for (let i = -2; i < 3; i++) fx.push({ k: 'z', x: H.x - H.ay * i * 5 - H.ax * rnd(14, 28), y: H.y - 10 + H.ax * i * 5 - H.ay * rnd(14, 28), dx: H.ax, dy: H.ay, l: rnd(16, 28), t: .26, d: .26 }); SON.esq(); }
+  if (scene === 'donjon') { if (inp.b && H.esq > 0 && H.dash <= 0) { H.dash = DASH; H.trace = 0; H.esq--; if (H.dcd <= 0) H.dcd = attente().esquive; surEsquive(C); regarde(H, H.ax, H.ay); nuage(10, 60); for (let i = -2; i < 3; i++) fx.push({ k: 'z', x: H.x - H.ay * i * 5 - H.ax * rnd(14, 28), y: H.y - 10 + H.ax * i * 5 - H.ay * rnd(14, 28), dx: H.ax, dy: H.ay, l: rnd(16, 28), t: .26, d: .26 }); SON.esq(); }
     if (inp.c && H.rcd <= 0 && H.dash <= 0) { H.rcd = attente().reveil; H.rite = RITE; H.riteFait = false; H.faux = 0; SON.appel(); } }
   inp.b = inp.c = false;
   if (H.dash > 0) { H.dash -= dt; bouge(H, H.ax * 210 * dt, H.ay * 210 * dt); H.trace -= dt; if (H.trace <= 0) { H.trace = .06; fx.push({ k: 'd', x: H.x, y: H.y, dir: H.dir, fr: poseDash(), t: .3, d: .3 }); }
     if (H.dash <= 0) { H.glisse = v > .1 ? 0 : .14; nuage(5, 30); } } else { const s = C.vit * (H.swing > 0 ? .55 : 1) * dt; bouge(H, x * s, y * s); }
   if (scene === 'donjon' && H.tampon > 0 && H.cd <= 0 && H.dash <= 0 && H.rite <= 0 && !cibleA) { H.tampon = 0; H.cd = attente().attaque; H.swing = .3; let t = null, bd = C.portee + 14; for (const f of foes) if (!f.mort) { const d = dist(f, H) - (f.boss ? 8 : 0); if (d < bd) { bd = d; t = f; } }
-    if (t) { const l = dist(t, H) || 1; H.ax = (t.x - H.x) / l; H.ay = (t.y - H.y) / l; } regarde(H, H.ax, H.ay); sortFaux(); let touche = 0; for (const f of foes) if (!f.mort) { const dx = f.x - H.x, dy = f.y - H.y, l = Math.hypot(dx, dy) || 1; if (l - (f.boss ? 10 : 0) < C.portee && (l < 10 || (dx * H.ax + dy * H.ay) / l > -.35)) { touche++; entaille(f); blesse(f, C.deg, H); } }
+    if (t) { const l = dist(t, H) || 1; H.ax = (t.x - H.x) / l; H.ay = (t.y - H.y) / l; } regarde(H, H.ax, H.ay); sortFaux(); surAttaque(C); let touche = 0; for (const f of foes) if (!f.mort) { const dx = f.x - H.x, dy = f.y - H.y, l = Math.hypot(dx, dy) || 1; if (l - (f.boss ? 10 : 0) < C.portee && (l < 10 || (dx * H.ax + dy * H.ay) / l > -.35)) { touche++; entaille(f); blesse(f, C.deg, H); } }
     if (touche) { gel = .07; secousse = Math.max(secousse, .1); } } };
+// ---------------- les effets de l'équipement ----------------
+// Tous les réglages (nombre, force) sont dans EFFETS, dans donnees.js.
+// Plusieurs projectiles d'une même salve sur un même ennemi : le premier frappe plein, les suivants à SUITE.
+const parSalve = (l, f) => { const n = l.salve.has(f); l.salve.add(f); return l.deg * (n ? SUITE : 1); };
+const VIOLET = '#cdbcff', OS = '#fff0c8';
+const lame = (x, y, a, v, t, deg, o = {}) => lames.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t, deg, phase: Math.random() * 16, vus: new Map(), ...o });
+// Au coup de faux : la faux lancée, la ronde et la pluie partent ensemble.
+const surAttaque = C => { const salve = new Set(), x = H.x, y = H.y - 7, a = Math.atan2(H.ay, H.ax), d = effet('droite'), n = effet('cercle'), p = effet('pluie');
+  if (d) lame(x, y, a, 190, .85, C.deg * d);
+  for (let i = 0; i < n; i++) lame(x, y, 0, 0, 5, C.deg * EFFETS.cercle.force, { cx: x, cy: y, a: a + i / n * 6.283, age: 0 });
+  for (let i = 0; i < p; i++) lame(x, y, Math.random() * 6.283, 165, .6, C.deg * EFFETS.pluie.force, { une: true, salve }); };
+// À l'esquive : les os partent en étoile, le premier vers l'ennemi le plus proche, et les cercueils restent au point de départ.
+const surEsquive = C => { const salve = new Set(), boum = new Set(), n = effet('os'), c = effet('cercueil'); if (n) { let t = null, m = 110; for (const f of foes) if (!f.mort && !f.dort && dist(f, H) < m) { m = dist(f, H); t = f; } const a = t ? Math.atan2(t.y - H.y, t.x - H.x) : Math.random() * 6.283; for (let i = 0; i < n; i++) lame(H.x, H.y - 7, a + i / n * 6.283, 170, .6, C.deg * EFFETS.os.force, { une: true, os: true, salve }); }
+  for (let i = 0; i < c; i++) { const q = (i - (c - 1) / 2) * 19, p = { x: H.x - H.ay * q, y: H.y + H.ax * q, t: 12, pose: .2, deg: C.deg * EFFETS.cercueil.force, salve: boum }; if (!libre(p.x, p.y, 5)) { p.x = H.x; p.y = H.y; } pieges.push(p); } if (pieges.length > 12) pieges.splice(0, pieges.length - 12); };
+// Quand le héros est touché : l'onde de choc repousse (sauf le Minotaure, trop lourd), et les invocations debout récupèrent.
+const surCoup = () => { const r = effet('onde'), s = effet('partage');
+  if (r) { fx.push({ k: 'o', x: H.x, y: H.y - 6, r, t: .3, c: VIOLET }, { k: 'o', x: H.x, y: H.y - 6, r: r * .7, t: .25, c: '#fff' }); for (const f of foes) if (!f.mort && !f.boss && dist(f, H) < r) { const l = dist(f, H) || 1; f.kx = (f.x - H.x) / l * 330; f.ky = (f.y - H.y) / l * 330; f.bond = 0; } }
+  if (s) for (const a of allies) if (!a.ko) soigne(a, a.max * s); };
+const majEsquives = (dt, C) => { H.esq = Math.min(H.esq, C.esquives); if (H.esq >= C.esquives) return; H.dcd -= dt; if (H.dcd <= 0) { H.esq++; if (H.esq < C.esquives) H.dcd = attente().esquive; } };
+const explose = p => { p.t = 0; secousse = Math.max(secousse, .15); SON.sol(); eclats(p.x, p.y - 8, 14, ['#8a5a3c', '#ffd84a', '#ff8a3c', VIOLET], 80); fx.push({ k: 'x', x: p.x, y: p.y, t: .7, d: .7 }, { k: 'o', x: p.x, y: p.y - 4, r: 38, t: .3, c: '#ffd84a' }); for (const f of foes) if (!f.mort && dist(f, p) < 38 + (f.boss ? 9 : 0)) blesse(f, parSalve(p, f), p, { c: '#ffd84a', k: 110 }); };
+const majEffets = dt => { if (!lames.length && !pieges.length) return; const la = foes.filter(f => !f.mort && !(f.boss && f.dort) && dist(f, H) < 300);
+  for (const p of pieges) { p.t -= dt; if ((p.pose -= dt) <= 0 && p.t > 0 && la.some(f => !f.mort && dist(f, p) < (f.boss ? 22 : 14))) explose(p); }
+  for (const l of lames) { l.t -= dt; if (l.cx === undefined) { l.x += l.vx * dt; l.y += l.vy * dt; if (solide(l.x / TS | 0, (l.y + 5) / TS | 0)) { l.t = 0; continue; } } else { l.age += dt; l.a += 4.4 * dt; const r = 16 + l.age * 12; l.x = l.cx + Math.cos(l.a) * r; l.y = l.cy + Math.sin(l.a) * r * .9; }
+    for (const f of la) { if (f.mort || Math.hypot(f.x - l.x, f.y - (f.boss ? 14 : 7) - l.y) > (f.boss ? 24 : l.os ? 10 : 13)) continue; const vu = l.vus.get(f); if (vu !== undefined && (l.cx === undefined || vu - l.t < 1.2)) continue; l.vus.set(f, l.t); eclats(l.x, l.y, 2, [l.os ? OS : VIOLET, '#fff']); blesse(f, l.une ? parSalve(l, f) : l.deg, l, { c: l.os ? OS : VIOLET, k: 45 }); if (l.une) { l.t = 0; break; } } }
+  lames = lames.filter(l => l.t > 0); pieges = pieges.filter(p => p.t > 0); };
 // Le Réveil : le héros lève les mains, touche le sol (TOUCHE_SOL), et l'onde relève et soigne à cet instant.
 const RITE = 1, TOUCHE_SOL = .32;
 const soigne = (c, n) => { const v = Math.min(c.max - c.hp, n); c.hp += v; if (v >= 1) fxTexte(c.x, c.y - 22, '+' + Math.round(v), '#7dffa0'); if (c !== H) fx.push({ k: 'v', e: c, t: .6, d: .6 }); };
@@ -417,11 +465,12 @@ const maj = dt => { time += dt; secousse -= dt; if (scene === 'title') { cam.x =
   majHeros(dt, C); inp.tap = false;
   if (scene === 'donjon') { if ((fT -= dt) < 0) { fT = .2; flot(); const x = H.x / TS | 0, y = H.y / TS | 0; for (let j = -11; j < 12; j++) for (let i = -9; i < 10; i++) if (at(x + i, y + j) !== null) run.vu[x + i + (y + j) * mw] = 1;
     const l = GRECE.lieu(run.G, H.x, H.y); if (l && !run.lieux.has(l)) { run.lieux.add(l); if (run.lieux.size > 1) toast(l.L.nom, '#8ff3ee'); } }
-    if (!run.fini || run.gagne) { majAllies(dt); majEnnemis(dt); majReste(dt); majFlammes(dt); majEscortes(dt); GRECE.maj(run.G, dt, time, { H, foes: run.caches.length ? [...foes, ...run.caches] : foes, bouge }); } }
+    if (!run.fini || run.gagne) { majAllies(dt); majEnnemis(dt); majReste(dt); majEffets(dt); majFlammes(dt); majEscortes(dt); GRECE.maj(run.G, dt, time, { H, foes: run.caches.length ? [...foes, ...run.caches] : foes, bouge }); } }
   else { porte(); if (scene === 'village') majHabitants(dt); }
   majFx(dt); animer(dt); camera(false, dt); };
 // Recharge affichée sur les boutons : un voile qui se retire et les secondes restantes.
-const recharge = () => { const d = scene === 'donjon', L = attente(); for (const [id, r, t] of [['bA', cibleA ? 0 : H.cd, L.attaque], ['bB', H.dcd, L.esquive], ['bC', H.rcd, L.reveil]]) { const b = $(id), v = d && r > 0 ? r : 0, p = String(Math.ceil(v / t * 60)); if (b.dataset.p === p) continue; if (p === '0' && b.dataset.p) { b.classList.remove('pret'); void b.offsetWidth; b.classList.toggle('pret', d); } b.dataset.p = p; b.style.setProperty('--p', p / 60); b.classList.toggle('attend', v > 0); b.querySelector('i').textContent = v > 0 ? Math.ceil(v) : ''; }
+const recharge = () => { const d = scene === 'donjon', L = attente(); for (const [id, r, t] of [['bA', cibleA ? 0 : H.cd, L.attaque], ['bB', H.esq > 0 ? 0 : H.dcd, L.esquive], ['bC', H.rcd, L.reveil]]) { const b = $(id), v = d && r > 0 ? r : 0, p = String(Math.ceil(v / t * 60)); if (b.dataset.p === p) continue; if (p === '0' && b.dataset.p) { b.classList.remove('pret'); void b.offsetWidth; b.classList.toggle('pret', d); } b.dataset.p = p; b.style.setProperty('--p', p / 60); b.classList.toggle('attend', v > 0); b.querySelector('i').textContent = v > 0 ? Math.ceil(v) : ''; }
+  const nb = d && calc().esquives > 1; $('reserve').hidden = !nb; if (nb) ecris($('reserve'), String(H.esq));
   // Le bouton d'action change de dessin et de couleur : faux en donjon, bulle pour parler, main pour ramasser ou utiliser.
   const ic = iconeA(), b = $('bA'); if (b.dataset.i !== ic) { b.dataset.i = ic; dessineIcone(b.querySelector('canvas'), ic); }
   const mot = talk ? 'Suite' : cibleA ? cibleA.mot : d ? 'Frapper' : 'Parler'; if (b.dataset.mot !== mot) { b.dataset.mot = mot; b.setAttribute('aria-label', mot); }
@@ -451,11 +500,11 @@ const texte = (s, x, y, c) => { for (const [i, j] of [[-1, 0], [1, 0], [0, -1], 
 const barre = (x, y, w, v, c, clair) => { x = Math.round(x - w / 2); y = Math.round(y); R(g, x - 1, y - 1, w + 2, 4, '#1c1038'); R(g, x, y, w, 2, '#5a4a78'); const n = Math.ceil(w * clamp(v, 0, 1)); R(g, x, y, n, 2, c); R(g, x, y, n, 1, clair); };
 const perso = (d, e, dir, aura, blanc) => { const n = image(e), fr = e.dash > 0 ? poseDash() : e.glisse > 0 ? 'g0' : n < 0 ? 'r' + (n + 2) : (e.court ? 'c' : 'm') + n, cle = d.cle || d.id, im = PIX.person(d, cle, dir, fr, aura); ombre(e.x, e.y); let ox = 0, oy = 0; if (e.anim > 0) { ox = dir === 'r' ? 2 : dir === 'l' ? -2 : 0; oy = dir === 'd' ? 2 : dir === 'u' ? -2 : 0; }
   const x = Math.round(e.x) - PIX.PX + ox, y = Math.round(e.y) - PIX.PY + 1 + oy; g.drawImage(im, x, y); if (blanc) { g.globalAlpha = .5; g.drawImage(PIX.white(im, 'touche' + cle + dir + fr + !!aura), x, y); g.globalAlpha = 1; } };
-const dessineFaux = () => { const { q, sens, debut, z } = angleFaux(), bout = calc().portee + 2, x0 = H.x, y0 = H.y - 9, large = 13, reste = q > .6 ? (q - .6) / .4 : 0, total = Math.abs(z - debut), n = Math.max(1, total * bout / 1.6 | 0);
+const dessineFaux = () => { const { q, sens, debut, z } = angleFaux(), bout = calc().portee + 2, ech = Math.max(1, bout / 35), x0 = H.x, y0 = H.y - 9, large = 13 * ech, pt = Math.ceil(2 * ech), reste = q > .6 ? (q - .6) / .4 : 0, total = Math.abs(z - debut), n = Math.max(1, total * bout / 1.6 / ech | 0);
   for (let i = 0; i <= n; i++) { const p = i / n; if (p < reste) continue; const a = debut + sens * total * p, e = large * p * (1 - reste * .6); // la traînée s'épaissit vers la lame
-    for (let r = 0; r < e; r += 1.5) R(g, x0 + Math.cos(a) * (bout - r), y0 + Math.sin(a) * (bout - r), 2, 2, r < 2 ? '#fff' : r < e * .55 ? '#b9a7ff' : '#5b3fc4'); }
-  if (q > .88) return; const d = bout - 32, im = PIX.faux(z, sens < 0), x = Math.round(x0 + Math.cos(z) * d) - PIX.RT / 2, y = Math.round(y0 + Math.sin(z) * d) - PIX.RT / 2;
-  g.drawImage(q < .1 || q > .76 ? PIX.white(im, 'faux' + Math.round(z / 6.2832 * 48) + sens, '#b9a7ff') : im, x, y); };
+    for (let r = 0; r < e; r += 1.5 * ech) R(g, x0 + Math.cos(a) * (bout - r), y0 + Math.sin(a) * (bout - r), pt, pt, r < 2 ? '#fff' : r < e * .55 ? '#b9a7ff' : '#5b3fc4'); }
+  if (q > .88) return; const d = bout - 32 * ech, cote = PIX.RT * ech, im = PIX.faux(z, sens < 0), x = Math.round(x0 + Math.cos(z) * d - cote / 2), y = Math.round(y0 + Math.sin(z) * d - cote / 2);
+  g.drawImage(q < .1 || q > .76 ? PIX.white(im, 'faux' + Math.round(z / 6.2832 * 48) + sens, '#b9a7ff') : im, x, y, cote, cote); };
 const lisere = (im, cle, c, x, y) => { const b = PIX.white(im, cle, c); for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(b, x + i, y + j); };
 const dessineEnnemi = f => { const E = ENNEMIS[f.type], prep = f.wind > 0 ? 1 - f.wind / f.wind0 : 0, coup = f.coup > 0 || f.bond > 0;
   const pose = coup ? 3 : prep ? 2 : 0, n = pose ? -1 : E.vole ? Math.floor((time * 2.1 + (f.rythme ||= Math.random())) * 8) % 8 : image(f), flip = f.face < 0, im = PIX.enemy(f.type, pose, flip, n), cle = f.type + pose + flip + n;
@@ -476,6 +525,8 @@ const dessineBoss = f => { const fr = f.etat === 'marche' || f.etat === 'vise' |
   if (!devant) arme(); if (prep && (time * 12 | 0) % 2) lisere(im, cle, '#ff3b3b', x | 0, y | 0); g.drawImage(im, x | 0, y | 0); if (f.flash > 0) { g.globalAlpha = .55; g.drawImage(PIX.white(im, cle), x | 0, y | 0); g.globalAlpha = 1; } if (devant) arme();
   if (devant && f.coup > COUP * .3) for (let i = 0; i < 26; i++) { const q = -2.3 + i * .12, c = s > 0 ? q : Math.PI - q; for (let r = 0; r < i / 4; r += 2) R(g, hx + Math.cos(c) * (33 - r), hy + Math.sin(c) * (33 - r), 2, 2, r < 2 ? '#fff' : '#ff8a5e'); }
   if (e === 'souffle' && f.sonne) for (let i = 0; i < 3; i++) { const q = time * 5 + i * 2.1; R(g, f.x + Math.cos(q) * 13 - 1, y + 6 + Math.sin(q) * 4, 3, 3, '#ffd84a'); } };
+const dessineLame = l => { if (l.x < cam.x - 20 || l.y < cam.y - 20 || l.x > cam.x + W + 20 || l.y > cam.y + HH + 20) return; const n = Math.floor(time * (l.os ? 14 : 22) + l.phase), x = Math.round(l.x) - 14, y = Math.round(l.y) - 14, a = Math.min(1, l.t / (l.cx === undefined ? .15 : 1.2));
+  if (!l.os) { g.globalAlpha = a * .4; g.drawImage(PIX.white(PIX.lame(n - 2), 'lame' + (n - 2 & 15), '#b9a7ff'), x, y); } g.globalAlpha = a; g.drawImage(l.os ? PIX.os(n) : PIX.lame(n), x, y); g.globalAlpha = 1; };
 const dessineTir = s => { const l = Math.hypot(s.vx, s.vy), x = s.vx / l, y = s.vy / l;
   if (s.k === 'fleche') { for (let i = -7; i < 5; i++) R(g, s.x + x * i - 1, s.y + y * i - 1, 3, 3, '#17133a'); for (let i = -7; i < 5; i++) R(g, s.x + x * i, s.y + y * i, 1, 1, i < -4 ? '#e5484d' : i > 2 ? '#fff' : '#ffe88a'); return; }
   for (let i = 3; i > 0; i--) R(g, s.x - x * i * 4 - 1 + rnd(-1, 1), s.y - y * i * 4 - 1 + rnd(-1, 1), 4 - i, 4 - i, s.k === 'feu' ? (i > 1 ? '#e5484d' : '#ffd84a') : '#4fae3c');
@@ -518,6 +569,7 @@ const dessine = () => { let cx = fin(cam.x), cy = fin(cam.y); if (secousse > 0) 
   for (const o of objs) add(o.y, () => { o.k === 'stele' ? PIX.grave(g, o.x - 8, o.y - 13, o.fait) : PIX.chest(g, o.x - 8, o.y - 13, o.fait); if (o.k === 'stele' && !o.fait) PIX.soul(g, o.x - 4, o.y - 34 + Math.sin(time * 3) * 2); });
   if (scene === 'donjon') { GRECE.scene(g, run.G, add, visible, time, perso, glisse, H); for (let y = cy / TS - 1 | 0; y < (cy + HH) / TS + 3; y++) for (let x = cx / TS - 1 | 0; x < (cx + W) / TS + 1; x++) if (at(x, y) === 2) add(y * TS + 13, () => PIX.pillar(g, x * TS, y * TS, time));
     for (const i of items) add(i.y, () => { const b = Math.sin(time * 5 + i.x) * 1.5; if (i.k === 'ame') PIX.soul(g, i.x - 4, i.y - 12 + b, RARETES[DEF[i.id].rarete].c); if (i.k === 'coeur') PIX.heart(g, i.x - 4, i.y - 8 + b, '#ff4f8b'); if (i.k === 'lueur') PIX.joyau(g, i.x, i.y - 1 + b); });
+    for (const p of pieges) if (visible(p.x, p.y)) add(p.y - 2, () => { const im = PIX.cercueil(), y = p.y - 19 - Math.max(0, p.pose) * 30; ombre(p.x, p.y, 14); g.drawImage(p.t < 2 && (time * 8 | 0) % 2 ? PIX.white(im, 'cercueil', '#ff8a5e') : im, Math.round(p.x) - 9, Math.round(y)); });
     for (const a of allies) add(a.y, () => glisse(a, () => { if (a.ko) { PIX.soul(g, a.x - 4, a.y - 12 + Math.sin(time * 3 + a.x), '#6f8fb8'); return; } perso(DEF[a.id], a, a.dir, '#8ff3ee', a.inv > .1); if (a.hp < a.max * .98) barre(a.x, a.y - 32, 14, a.hp / a.max, '#3fc8c0', '#b8fff8'); }));
     if (run.garde) { const v = run.garde.v; add(v.y, () => glisse(v, () => { if (v.boule) { ombre(v.x, v.y, 14); const im = PIX.boule(v.d), x = Math.round(v.x) - PIX.PX + (Math.sin(time * 34) > 0 ? 1 : 0), y = Math.round(v.y) - PIX.PY + 1; g.drawImage(v.inv > .1 ? PIX.white(im, 'boule' + v.d.cle) : im, x, y); } else perso(v.d, v, v.dir, '#7dffa0'); barre(v.x, v.y - (v.boule ? 24 : 34), 20, v.hp / v.max, '#3fae5a', '#a8ffb8'); })); }
     for (const f of foes) if (visible(f.x, f.y)) { if (f.wind > 0 && f.att === 'massue') { g.globalAlpha = .35; cercle(f.ix, f.iy, 20 * (1 - f.wind / f.wind0 * .6) | 0, '#e5484d', true); g.globalAlpha = 1; cercle(f.ix, f.iy, 20, '#e5484d'); }
@@ -535,6 +587,7 @@ const dessine = () => { let cx = fin(cam.x), cy = fin(cam.y); if (secousse > 0) 
   if (vil) { // papillons et ombres des nuages
     for (let i = 0; i < 6; i++) { const x = (4 + i * 3.7) * TS + Math.sin(time * .5 + i * 2) * 26 + Math.sin(time * 1.9 + i) * 6 | 0, y = (5 + i * 5 % 11) * TS + Math.cos(time * .4 + i * 3) * 20 + Math.sin(time * 3 + i) * 3 | 0, o = (time * 8 + i | 0) % 2, c = ['#ffffff', '#ffd95a', '#ff9dc4'][i % 3]; R(g, x - 1 - o, y - 1, 1 + o, 2, c); R(g, x + 1, y - 1, 1 + o, 2, c); R(g, x, y - 1, 1, 3, '#3a2a4a'); }
     g.globalAlpha = .15; const n = PIX.nuages(), ox = (time * 5 | 0) % 256, oy = (time * 2 | 0) % 256; for (let y = Math.floor((cy - oy) / 256) * 256 + oy; y < cy + HH; y += 256) for (let x = Math.floor((cx - ox) / 256) * 256 + ox; x < cx + W; x += 256) g.drawImage(n, x, y); g.globalAlpha = 1; }
+  for (const l of lames) dessineLame(l);
   for (const s of shots) { if (s.k) { dessineTir(s); continue; } R(g, s.x - 2, s.y - 2, 5, 5, '#17133a'); R(g, s.x - 1, s.y - 1, 3, 3, s.c); }
   for (const f of fx) { if (f.k === 'p') R(g, f.x, f.y, 2, 2, f.c); if (f.k === 't') texte(f.s, f.x | 0, f.y | 0, f.c); if (FX[f.k]) FX[f.k](f, f.t / f.d); if (f.k === 'o') cercle(f.x, f.y, f.r * (1 - f.t * .9), f.c); if (f.k === 'l') { const n = 12; for (let i = 0; i <= n; i++) R(g, f.x + (f.x2 - f.x) * i / n + rnd(-2, 2), f.y + (f.y2 - f.y) * i / n + rnd(-2, 2), 2, 2, f.c); } }
   if (scene === 'donjon' && run.G.escortes && !run.garde) for (const e of run.G.escortes) if (e.etat === 'attend' && !(cibleA && e.v)) { const x = e.v ? e.v.x : (e.m.x + e.m.w / 2) * TS, y = (e.v ? e.v.y - 50 : (e.m.y + e.m.h) * TS - 72) + Math.sin(time * 4) * 2; if (visible(x, y)) appel(Math.round(x), Math.round(y)); }
@@ -583,8 +636,16 @@ const carte = (d, q) => { const r = RARETES[d.rarete]; return `<strong>${d.nom},
 const prixDef = q => 10 + q.lvl * 8;
 const pDefunts = () => { ajusteEquipe(); const l = possedes(), cap = capacite(), complet = save.equipe.length >= cap, suivant = PALIERS_INVOCATEUR[cap]; ouvrir('Maison des défunts', bourse() + (l.length ? `<p>Équipe : ${save.equipe.length} sur ${cap}.${suivant ? ` Une place de plus à ${suivant} points d'Invocateur (salle de sport).` : ''} Deux façons de les renforcer : dépenser des lueurs ici, ou trouver un doublon en rêve (+1 niveau, sans limite).</p>` : '<p>Personne ne vit encore ici. Va dormir, ils t\'attendent en rêve.</p>') + l.map(d => { const q = save.defunts[d.id], on = save.equipe.includes(d.id), p = prixDef(q), bon = Math.round(save.stats[d.aff] * PAR_POINT.lien * 100); return `<div class="row${on ? ' choisi' : ''}"><canvas data-d="${d.id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small><small>Lié à ${STATS[d.aff].nom} : +${bon} % grâce à tes points</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${d.id}" ${!on && complet ? 'disabled' : ''}>${on ? 'Laisser au village' : complet ? 'Équipe complète' : 'Mettre dans l\'équipe'}</button><button class="act" data-f="up" data-v="${d.id}" ${save.lueurs < p ? 'disabled' : ''}>Niveau +1 (${p} lueurs)</button></div></div>`; }).join('') + '<p>Ta collection complète est dans le Menu, onglet Collection.</p>'); portraits();
   agir((f, v) => { const q = save.defunts[v]; if (f === 'eq') { if (save.equipe.includes(v)) save.equipe = save.equipe.filter(i => i !== v); else if (save.equipe.length < capacite()) save.equipe.push(v); } if (f === 'up' && save.lueurs >= prixDef(q)) { save.lueurs -= prixDef(q); q.lvl++; SON.niveau(); } sauver(); refaire(pDefunts); }); };
-const pGarage = () => { const li = t => Object.keys(save.objets).filter(k => OBJETS[k].type === t).map(k => { const o = OBJETS[k], n = save.objets[k], on = save[t] === k, p = 20 + n * 20, nul = k === 'pyjama'; return `<div class="row" style="grid-template-columns:minmax(0,1fr)"><div><strong>${o.nom}${n ? ' +' + n : ''}</strong><small>${o.desc}</small></div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${k}" ${on ? 'disabled' : ''}>${on ? 'Équipé' : 'Équiper'}</button>${nul ? '' : `<button class="act" data-f="up" data-v="${k}" ${save.lueurs < p || n >= 9 ? 'disabled' : ''}>Améliorer : ${t === 'arme' ? `+${2 * FORCE_FAUX} dégâts` : '+6 vie'} (${p} lueurs)</button>`}</div></div>`; }).join('');
-  ouvrir('Garage', bourse() + '<h3>Armes</h3>' + li('arme') + '<h3>Armures</h3>' + li('armure')); agir((f, v) => { const n = save.objets[v], p = 20 + n * 20; if (f === 'eq') save[OBJETS[v].type] = v; if (f === 'up' && save.lueurs >= p && n < 9) { save.lueurs -= p; save.objets[v]++; SON.niveau(); } sauver(); refaire(pGarage); }); };
+// La fiche d'une pièce : nom et rareté, bonus, puis effets.
+const detail = p => { const O = OBJETS[p.id], r = rarete(p), k = rang(p); return `<strong style="color:${r.c}">${O.nom}${p.n ? ' +' + p.n : ''}</strong><small class="ligne"><b style="color:${r.c}">${r.nom}</b>${p.n ? `<b>${O.type === 'arme' ? `+${p.n * 2 * FORCE_FAUX} dégâts` : `+${p.n * 6} vie`} d'amélioration</b>` : ''}</small>`
+  + (O.depart ? `<small>${O.depart}</small>` : '') + p.s.map(b => `<small class="actuel">${BONUS[b].dit(BONUS[b].v[k])}</small>`).join('') + p.m.map(e => `<small class="effet"><b>${EFFETS[e].nom}</b> : ${EFFETS[e].dit(EFFETS[e].v[k - 1])}</small>`).join(''); };
+const prixObjet = p => 20 + p.n * 20, rendu = p => rarete(p).recycle + 5 * p.n * (p.n + 1); // recycler rend aussi la moitié des améliorations
+let jeter = null;
+const pGarage = () => { const li = t => { const l = save.sac.filter(p => OBJETS[p.id].type === t).sort((a, b) => (b.u === save[t]) - (a.u === save[t]) || rang(b) - rang(a) || b.n - a.n); return `<h3>${t === 'arme' ? 'Armes' : 'Armures'} (${l.length})</h3>` + l.map(p => { const on = p.u === save[t], c = prixObjet(p), O = OBJETS[p.id];
+    return `<div class="row seul piece${on ? ' choisi' : ''}" style="--r:${rarete(p).c}"><div>${detail(p)}</div><div class="acts"><button class="act ${on ? '' : 'y'}" data-f="eq" data-v="${p.u}" ${on ? 'disabled' : ''}>${on ? 'Équipé' : 'Équiper'}</button>${p.id === 'pyjama' ? '' : `<button class="act" data-f="up" data-v="${p.u}" ${save.lueurs < c || p.n >= 9 ? 'disabled' : ''}>${p.n >= 9 ? 'Améliorée au maximum' : `Améliorer : ${t === 'arme' ? `+${2 * FORCE_FAUX} dégâts` : '+6 vie'} (${c} lueurs)`}</button>`}${on || O.depart ? '' : `<button class="act" data-f="jette" data-v="${p.u}">${jeter === p.u ? 'Sûr ? Appuie encore' : `Recycler : ${rendu(p)} lueurs`}</button>`}</div></div>`; }).join(''); };
+  ouvrir('Garage', bourse() + li('arme') + li('armure'), () => { jeter = null; });
+  agir((f, v) => { const p = save.sac.find(q => q.u === v); if (!p) return; const c = prixObjet(p); if (f === 'jette' && jeter !== v) { jeter = v; refaire(pGarage); return; } jeter = null;
+    if (f === 'eq') { save[OBJETS[p.id].type] = v; SON.prend(); } if (f === 'up' && save.lueurs >= c && p.n < 9) { save.lueurs -= c; p.n++; SON.niveau(); } if (f === 'jette') { save.lueurs += rendu(p); save.sac = save.sac.filter(q => q !== p); save.jetes.push(v); SON.prend(); } sauver(); refaire(pGarage); }); };
 // Le menu : quatre onglets. On y consulte tout, les améliorations restent dans les maisons du village.
 const plein = () => { try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch (e) {} };
 let sur = 0, onglet = 'equipe', fiche = null;
@@ -592,7 +653,7 @@ const ONGLETS = {
   equipe: ['Équipe', () => save.equipe.length ? `<p>${save.equipe.length} défunt${save.equipe.length > 1 ? 's' : ''} sur ${capacite()} à tes côtés.</p>` + save.equipe.map(id => { const d = DEF[id], q = save.defunts[id], a = scene === 'donjon' && allies.find(z => z.id === id);
       return `<div class="row"><canvas data-d="${id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small>${a ? `<small class="mesure"><span>${a.ko ? 'À terre' : 'Vie'}</span>${jauge(a.hp / a.max, '#8ff3ee')}</small>` : ''}</div></div>`; }).join('') + '<p>Pour changer ou améliorer ton équipe : la maison des défunts, toit violet.</p>'
     : `<p>${possedes().length ? 'Ton équipe est vide. Compose-la dans la maison des défunts, toit violet.' : 'Personne pour l\'instant. Dors dans ta maison, toit rouge : ils t\'attendent en rêve.'}</p>`],
-  heros: ['Héros', () => { const C = calc(), o = k => `<strong>${OBJETS[save[k]].nom}${save.objets[save[k]] ? ' +' + save.objets[save[k]] : ''}</strong><small>${OBJETS[save[k]].desc}</small>`;
+  heros: ['Héros', () => { const C = calc(), o = k => detail(porte1(k));
     return `<div class="row"><canvas data-h></canvas><div><strong>Niveau ${save.lvl}</strong><small class="mesure"><span>Exp.</span>${jauge(save.xp / xpHero(), '#ffd84a')}<span>${save.xp}/${xpHero()}</span></small><small>Verse tes lueurs à la salle de sport, toit bleu, pour monter de niveau.</small></div></div>
 <div class="chiffres"><div><b>${C.vie}</b>Vie</div><div><b>${C.deg}</b>Dégâts</div>${Object.entries(STATS).map(([k, t]) => `<div><b>${save.stats[k]}</b>${t.nom}</div>`).join('')}</div>
 ${save.pts ? `<p class="purse">${save.pts} point${save.pts > 1 ? 's' : ''} à répartir à la salle de sport, toit bleu.</p>` : ''}
@@ -601,7 +662,7 @@ ${save.pts ? `<p class="purse">${save.pts} point${save.pts > 1 ? 's' : ''} à r�
     return `<div class="compte"><strong>${n} sur ${TOTAL_DEFUNTS}</strong>${jauge(n / TOTAL_DEFUNTS, '#ffd84a')}</div>${q ? `<div class="row"><canvas data-d="${d.id}"></canvas><div>${carte(d, q)}<small>${d.desc}</small></div></div>` : `<p>${n ? 'Touche un défunt pour voir sa fiche.' : 'Chaque défunt rencontré en rêve prendra sa place ici.'}</p>`}
 <div class="dex">${Array.from({ length: TOTAL_DEFUNTS }, (_, i) => { const e = DEFUNTS[i]; return e && save.defunts[e.id] ? `<button data-f="fiche" data-v="${e.id}" aria-label="${e.nom}" aria-pressed="${fiche === e.id}" style="--c:${RARETES[e.rarete].c}"><canvas data-d="${e.id}"></canvas></button>` : `<div>${i + 1}</div>`; }).join('')}</div><p>${DEFUNTS.length} défunts existent déjà dans cette version.</p>`; }],
   options: ['Options', () => `<div class="acts"><button class="act" data-f="son">Son : ${save.son ? 'activé' : 'coupé'}</button>${document.fullscreenEnabled ? `<button class="act" data-f="plein">${document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}</div>
-${scene === 'donjon' ? `<h3>Ce rêve</h3><p>${run.G.escortes ? `Escorte ${ESCORTES} villageois, marqués d'un point d'exclamation, jusqu'à leur village. Sur la route, ${EMBUSCADES} embuscades : garde sa vie au-dessus de zéro. Chacun te donne un fragment de clef, et la clef complète ouvre la porte du Minotaure. Les autres villageois sauvés t'indiquent où chercher.` : `Allume les ${run.G.flammes.length} flammes sacrées, gardées dans des lieux éloignés, pour ouvrir la porte du Minotaure. Les villageois sauvés t'indiquent où chercher.`} Les sources soignent l'équipe. Secondes chances restantes : ${run.chances}.</p>` : ''}<h3>Commandes</h3><dl class="keys"><dt>Croix</dt><dd>Bouger <kbd>Flèches</kbd> <kbd>ZQSD</kbd></dd><dt><canvas data-i="faux"></canvas></dt><dd>Frapper en donjon. Devient une bulle pour parler, une main pour ramasser ou utiliser <kbd>Espace</kbd><br>Recharge : ${nombre(attente().attaque)} secondes</dd><dt><canvas data-i="chaussure"></canvas></dt><dd>Esquiver sans prendre de dégâts <kbd>Maj</kbd><br>Recharge : ${LATENCE.esquive} secondes</dd><dt><canvas data-i="rite"></canvas></dt><dd>Réveil : relève les défunts tombés, soigne et blesse les ennemis proches <kbd>E</kbd><br>Recharge : ${nombre(attente().reveil)} secondes</dd></dl>
+${scene === 'donjon' ? `<h3>Ce rêve</h3><p>${run.G.escortes ? `Escorte ${ESCORTES} villageois, marqués d'un point d'exclamation, jusqu'à leur village. Sur la route, ${EMBUSCADES} embuscades : garde sa vie au-dessus de zéro. Chacun te donne un fragment de clef, et la clef complète ouvre la porte du Minotaure. Les autres villageois sauvés t'indiquent où chercher.` : `Allume les ${run.G.flammes.length} flammes sacrées, gardées dans des lieux éloignés, pour ouvrir la porte du Minotaure. Les villageois sauvés t'indiquent où chercher.`} Les sources soignent l'équipe. Secondes chances restantes : ${run.chances}.</p>` : ''}<h3>Commandes</h3><dl class="keys"><dt>Croix</dt><dd>Bouger <kbd>Flèches</kbd> <kbd>ZQSD</kbd></dd><dt><canvas data-i="faux"></canvas></dt><dd>Frapper en donjon. Devient une bulle pour parler, une main pour ramasser ou utiliser <kbd>Espace</kbd><br>Recharge : ${nombre(attente().attaque)} secondes</dd><dt><canvas data-i="chaussure"></canvas></dt><dd>Esquiver sans prendre de dégâts <kbd>Maj</kbd><br>Recharge : ${nombre(attente().esquive)} secondes</dd><dt><canvas data-i="rite"></canvas></dt><dd>Réveil : relève les défunts tombés, soigne et blesse les ennemis proches <kbd>E</kbd><br>Recharge : ${nombre(attente().reveil)} secondes</dd></dl>
 <h3>Partie</h3><div class="acts"><button class="act" data-f="reset">Recommencer à zéro</button></div><p><claude-share></claude-share> <claude-comment></claude-comment></p>`],
 };
 const menuPause = () => { sur = 0; ajusteEquipe(); ouvrir('Menu', (ONGLETS[onglet][1])() + (scene === 'donjon' ? '<div class="acts sortie"><button class="act" data-f="out">Quitter le rêve (tu gardes tout)</button></div>' : ''));
@@ -618,6 +679,7 @@ const bilan = (ok, choix) => { if (scene !== 'donjon') return; const n = {}; run
 
 // ---------------- démarrage ----------------
 const debut = () => { vaVillage(DEPART.x * TS + 8, DEPART.y * TS + 8); H.dir = 'u'; if (!save.intro) parler(INTRO.map(([w, t]) => [w, t, PIX.HERO]), () => { save.intro = true; sauver(); });
+  else if (converti && !(rendus && save.pts)) { converti = false; sauver(); parler([['', 'Ton équipement a changé : les armes et les armures ont maintenant 4 raretés, avec des bonus et des effets de combat.', PIX.HERO], ['', 'Tu gardes tout ce que tu avais trouvé. Va voir au garage ce que chaque pièce sait faire.', PIX.HERO]]); }
   else if (rendus && save.pts) { rendus = false; sauver(); parler([['', `Tes caractéristiques ont changé : Puissance, Vitalité, Esprit et Invocateur. Tes ${save.pts} points t'ont été rendus.`, PIX.HERO], ['', 'Répartis-les à la salle de sport, toit bleu, avant de dormir : c\'est l\'Invocateur qui décide de la taille de ton équipe.', PIX.HERO]]); } };
 // Sans écran tactile, la croix disparaît et les boutons montrent les touches du clavier. Un doigt posé sur l'écran les fait revenir.
 document.body.classList.toggle('clavier', !navigator.maxTouchPoints && !matchMedia('(any-pointer:coarse)').matches);
@@ -636,5 +698,5 @@ try { window.claude?.hot?.snapshot?.(() => { sauver(); return {}; }); } catch (e
 
 // Accès pour les tests automatiques.
 if (location.hash === '#test') window.JEU = { capacite, attente, debut, cam, verse, xpHero, calc, genere, vaDonjon, vaVillage, vaMaison, maj, H, inp, keys, solideDe: solide, lit, pSalle, pDefunts, pGarage, menuPause, fermer, suite, gagneDefunt, dessine, versHeros, flot,
-  get save() { return save; }, set save(s) { save = propre(s); }, get run() { return run; }, get foes() { return foes; }, get allies() { return allies; }, get objs() { return objs; }, get scene() { return scene; }, get map() { return map; }, get talk() { return talk; }, set talk(v) { talk = v; }, propre, fusion, neuf };
+  get save() { return save; }, set save(s) { save = propre(s); }, get run() { return run; }, get foes() { return foes; }, get allies() { return allies; }, get objs() { return objs; }, get scene() { return scene; }, get map() { return map; }, get talk() { return talk; }, set talk(v) { talk = v; }, propre, fusion, neuf, tireObjet, gagneObjet, effet, bonus, rang, frappeCible, get lames() { return lames; }, get pieges() { return pieges; }, get fx() { return fx; } };
 }

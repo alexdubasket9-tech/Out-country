@@ -25,6 +25,11 @@ Première version jouable :
   - Vitalité : +10 points de vie par point ;
   - Esprit : 1 % d'attente en moins pour le Réveil et +4 % de soins aux invocations, par point ;
   - Invocateur : 1 invocation en rêve au départ, 2 à 5 points, puis 3, 4, 5, 6, 7 et 8 à 13, 20, 28, 35, 43 et 50 points ;
+- une arme et une armure, en 4 raretés. Chaque objet trouvé tire ses bonus et ses effets au hasard (tout se règle dans `donnees.js` : `RARETES_OBJET`, `OBJETS`, `BONUS`, `EFFETS`) :
+  - commun (50 % des coffres) : 1 bonus ; rare (30 %) : 1 bonus et 1 effet ; épique (15 %) : 1 bonus et 2 effets ; légendaire (5 %) : 2 bonus et 3 effets. Le Minotaure ne lâche jamais de commun (55, 33 et 12 %) ;
+  - effets d'arme, tous lancés avec le coup de faux : grande faux, faux lancée, ronde de faux (1 à 3), pluie de faux (3 à 8) ;
+  - effets d'armure : onde de choc, esquives en réserve (2 à 4), ossements (2 à 10), sang partagé, cercueil piégé (1 à 3) ;
+  - au garage : équiper, améliorer, recycler contre des lueurs ;
 - 8 défunts sur les 85 prévus, 8 au maximum dans l'équipe ;
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;
@@ -50,7 +55,7 @@ Il n'y a rien à installer : télécharge le dossier et ouvre `index.html` dans 
 
 | Fichier | Contenu |
 | --- | --- |
-| `donnees.js` | les défunts, les objets, le plan du village : ce qui se change le plus facilement |
+| `donnees.js` | les défunts, l'équipement et ses raretés, le plan du village : ce qui se change le plus facilement |
 | `pinceau.js` | le moteur de dessin : il transforme des volumes simples en pixel art ombré |
 | `personnages.js` | le héros, les défunts et leurs portraits |
 | `ennemis.js` | les ennemis, le Minotaure, la faux et la hache |

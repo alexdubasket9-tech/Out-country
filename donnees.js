@@ -22,12 +22,14 @@ const POINTS_NIVEAU = 2; // points de compétence donnés par niveau
 
 // Les 4 caractéristiques du héros. Chacune va de 0 à POINTS_MAX, et voici ce que rapporte UN point.
 const POINTS_MAX = 50;
+const SOIN_HEROS = 1; // points de vie rendus au héros par le Réveil, sans aucun point d'Esprit
 const PAR_POINT = {
   degats: .06,        // Puissance : +6 % de dégâts de faux (x4 à 50 points)
   attenteFaux: .01,   // Puissance : -1 % d'attente entre deux coups (2 s, puis 1 s à 50 points)
   vie: 10,            // Vitalité : +10 points de vie (+500 à 50 points)
   attenteReveil: .01, // Esprit : -1 % d'attente du Réveil (10 s, puis 5 s à 50 points)
   soin: .04,          // Esprit : +4 % de soins aux invocations (x3 à 50 points)
+  soinHeros: 1,       // Esprit : le Réveil rend SOIN_HEROS point de vie au héros, +1 par point (51 à 50 points)
   releve: .008,       // Esprit : une invocation relevée revient avec 60 % de sa vie, puis 100 % à 50 points
   lien: .06,          // chaque défunt gagne 6 % de force par point dans la caractéristique à laquelle il est lié (aff)
 };
@@ -36,7 +38,7 @@ const PALIERS_INVOCATEUR = [0, 5, 13, 20, 28, 35, 43, 50];
 const STATS = {
   puissance:  { nom: 'Puissance',  effet: 'Faux plus forte et plus rapide' },
   vitalite:   { nom: 'Vitalité',   effet: 'Plus de points de vie' },
-  esprit:     { nom: 'Esprit',     effet: 'Réveil plus fréquent, invocations mieux soignées' },
+  esprit:     { nom: 'Esprit',     effet: 'Réveil plus fréquent, qui soigne mieux tes invocations et toi' },
   invocateur: { nom: 'Invocateur', effet: 'Plus d\'invocations dans ton équipe' },
 };
 
@@ -152,16 +154,16 @@ const EFFETS = {
 // conseil = niveau du héros conseillé, risque = true : mourir fait perdre aussi les lueurs du rêve. nombre = ennemis en plus dans chaque groupe (.25 = un quart), vie et degats = ceux des ennemis, bossVie et bossDegats = ceux du Minotaure,
 // lueurs = lueurs données par les ennemis et le Minotaure, coffre et boss = chances de rareté des objets, defunts = chances de rareté des invocations, en %.
 const MODES = {
-  normal:    { nom: 'Normal',    c: '#7dffa0', dit: 'Le rêve tel que tu le connais.', ennemis: [1, 25], conseil: 'niveau 1 à 25', nombre: 0, vie: 1, degats: 1, bossVie: 1, bossDegats: 1, lueurs: 1,
+  normal:    { nom: 'Normal',    c: '#7dffa0', dit: 'Le rêve tel que tu le connais.', ennemis: [1, 25], conseil: 'niveau 1 à 25', nombre: 0, vie: 1, degats: .82, bossVie: 1, bossDegats: .8, lueurs: 1,
     coffre: { commun: 50, rare: 30, epique: 15, legendaire: 5 }, boss: { commun: 0, rare: 55, epique: 33, legendaire: 12 }, defunts: { commun: 60, peu_commun: 27, rare: 10, epique: 3 } },
-  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', ennemis: [26, 26], conseil: 'à partir du niveau 25, bien équipé', nombre: .25, vie: 1.1, degats: 1.05, bossVie: 1.05, bossDegats: 1.05, lueurs: 1.4,
+  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', ennemis: [26, 26], conseil: 'à partir du niveau 25, bien équipé', nombre: .25, vie: 1.05, degats: .9, bossVie: 1, bossDegats: .83, lueurs: 1.4,
     coffre: { commun: 35, rare: 35, epique: 21, legendaire: 9 }, boss: { commun: 0, rare: 42, epique: 38, legendaire: 20 }, defunts: { commun: 46, peu_commun: 31, rare: 16, epique: 7 } },
-  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', ennemis: [58, 58], conseil: 'à partir du niveau 50, avec de l\'équipement légendaire', risque: true, nombre: .5, vie: 1.3, degats: 1.35, bossVie: 1.4, bossDegats: 1.4, lueurs: 1.7, failles: true,
+  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', ennemis: [58, 58], conseil: 'à partir du niveau 50, avec de l\'équipement légendaire', risque: true, nombre: .5, vie: 1.3, degats: 1.2, bossVie: 1.38, bossDegats: 1.23, lueurs: 1.7, failles: true,
     coffre: { commun: 20, rare: 36, epique: 29, legendaire: 15 }, boss: { commun: 0, rare: 28, epique: 42, legendaire: 30 }, defunts: { commun: 32, peu_commun: 33, rare: 23, epique: 12 } },
 };
 // Ce que chaque niveau ajoute aux ennemis et au Minotaure (.32 = +32 % de la valeur de départ par niveau).
 // bossVie2 : le Minotaure gagne de plus en plus de vie par niveau, pour rester abordable au début.
-const PAR_NIVEAU = { vie: .32, degats: .17, bossVie: .5, bossVie2: .0077, bossDegats: .165 };
+const PAR_NIVEAU = { vie: .32, degatsDebut: .6, degats: .19, bossVie: .5, bossVie2: .0077, bossDebut: .8, bossDegats: .18 };
 // Lueurs lâchées par un ennemi (environ un sur trois en lâche) et par le Minotaure, selon leur niveau. Elles montent moins vite que le prix des niveaux.
 const LUEURS_ENNEMI = n => 2 + n ** .7;
 const LUEURS_BOSS = n => 54 + n * 6;

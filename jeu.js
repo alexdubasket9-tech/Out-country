@@ -146,9 +146,10 @@ const xpHero = () => prixNiveau(save.lvl); // l'expérience ne se gagne pas en c
 const porte1 = t => save.sac.find(p => p.u === save[t]); // la pièce portée : 'arme' ou 'armure'
 const bonus = k => { const p = porte1(BONUS[k].type); return p.s.includes(k) ? BONUS[k].v[rang(p)] : 0; };
 const effet = k => { const p = porte1(EFFETS[k].type); return p.m.includes(k) ? EFFETS[k].v[rang(p) - 1] : 0; }; // 0 = l'effet n'est pas porté
+const forceCoups = niv => PAR_NIVEAU.degatsDebut + (niv - 1) * PAR_NIVEAU.degats; // dégâts des ennemis selon leur niveau
 const calc = () => { const s = save.stats;
   return { vie: 70 + save.lvl * 6 + s.vitalite * PAR_POINT.vie + bonus('vie') + porte1('armure').n * 6, deg: Math.round((8 + save.lvl + bonus('degats') + porte1('arme').n * 2) * FORCE_FAUX * (1 + s.puissance * PAR_POINT.degats)), portee: (24 + bonus('portee')) * (effet('large') || 1),
-    vit: 62 * (1 + bonus('marche')), soin: 1 + s.esprit * PAR_POINT.soin + bonus('soin'), esquives: effet('esquives') || 1, releve: Math.min(1, .6 + s.esprit * PAR_POINT.releve), reveil: 16 + bonus('reveil') }; };
+    vit: 62 * (1 + bonus('marche')), soin: 1 + s.esprit * PAR_POINT.soin + bonus('soin'), soinHeros: SOIN_HEROS + s.esprit * PAR_POINT.soinHeros, esquives: effet('esquives') || 1, releve: Math.min(1, .6 + s.esprit * PAR_POINT.releve), reveil: 16 + bonus('reveil') }; };
 // Secondes d'attente entre deux actions, selon la Puissance, l'Esprit et l'équipement.
 const attente = () => ({ attaque: LATENCE.attaque * (1 - save.stats.puissance * PAR_POINT.attenteFaux) * (1 - bonus('vitesse')), esquive: LATENCE.esquive * (1 - bonus('esquive')), reveil: LATENCE.reveil * (1 - save.stats.esprit * PAR_POINT.attenteReveil) });
 const capacite = () => PALIERS_INVOCATEUR.filter(p => save.stats.invocateur >= p).length; // invocations que l'on peut emmener
@@ -232,7 +233,7 @@ const genere = seed => GRECE.genere(mulberry(seed)); // la carte du monde grec :
 const place = (q, e) => { for (let i = 0; i < 60; i++) { const x = (q.x + 1 + Math.random() * (q.w - 2)) * TS, y = (q.y + 1 + Math.random() * (q.h - 2)) * TS; if (libre(x, y, e.hw || 5) && !objs.some(o => Math.hypot(o.x - x, o.y - y) < 18)) { e.x = x; e.y = y; return e; } } e.x = q.cx * TS + 8; e.y = q.cy * TS + 8; return e; };
 const statsAllie = a => { const d = DEF[a.id], p = puissance(a.id), m = d.vie * (.6 + p * .4) * (1 + save.lvl * .03); a.hp = a.max ? a.hp / a.max * m : m; a.max = m; a.deg = d.deg * p; };
 const faitAllie = (id, x, y) => { const a = { id, x, y, dir: 'd', pas: 0, cd: rnd(0, 1), hw: 4, ko: 0, inv: 0 }; statsAllie(a); if (!libre(x, y, 4)) { a.x = H.x; a.y = H.y; } return a; };
-const faitEnnemi = (type, niv, extra = {}) => { const e = ENNEMIS[type], M = mode(); const k = (1 + (niv - 1) * PAR_NIVEAU.vie) * M.vie; return { type, niv, hp: e.vie * k, max: e.vie * k, deg: e.deg * (1 + (niv - 1) * PAR_NIVEAU.degats) * M.degats, vit: e.vit * rnd(.9, 1.1), hw: 5, cd: rnd(.2, 1), wind: 0, coup: 0, bond: 0, cdFeu: 1.5, face: Math.random() < .5 ? 1 : -1, ang: 0, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: Math.random(), ...extra }; };
+const faitEnnemi = (type, niv, extra = {}) => { const e = ENNEMIS[type], M = mode(); const k = (1 + (niv - 1) * PAR_NIVEAU.vie) * M.vie; return { type, niv, hp: e.vie * k, max: e.vie * k, deg: e.deg * forceCoups(niv) * M.degats, vit: e.vit * rnd(.9, 1.1), hw: 5, cd: rnd(.2, 1), wind: 0, coup: 0, bond: 0, cdFeu: 1.5, face: Math.random() < .5 ? 1 : -1, ang: 0, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: Math.random(), ...extra }; };
 const tireEnnemi = d => { const l = Object.entries(ENNEMIS).filter(([, e]) => e.poids && d >= e.des); let k = Math.random() * l.reduce((t, [, e]) => t + e.poids, 0); for (const [id, e] of l) { k -= e.poids; if (k <= 0) return id; } return l[0][0]; };
 const plusLoin = q => Math.min(5, q.d / 2 | 0, Math.ceil(run.base / 3)); // niveaux en plus quand on s'éloigne du départ
 // Une seule quête par rêve, tirée au hasard au lancement : les flammes ou les escortes, jamais les deux.
@@ -249,7 +250,7 @@ const vaDonjon = (seed, quete, niveau = 'normal') => {
   for (const q of autres) { const l = q.L.foes || []; if (!l.length) continue; const n = Math.max(2, l.length - (q.d < 2 ? 2 : q.d < 3 ? 1 : 0)) + plusDeMonde(), total = renfort(n); for (let i = 0; i < total; i++) { const k = l[i % l.length] === 'cerbere' && i >= l.length ? 'spartoi' : l[i % l.length], niv = base + plusLoin(q); foes.push(place(q, faitEnnemi(q.d >= (ENNEMIS[k].des || 0) || k === 'cerbere' ? k : 'satyre', niv, { q }))); } }
   for (const q of G.patrouilles) { const k = pick(['satyre', 'spartoi', 'harpie']), n = renfort(q.d < 3 ? 2 : 3); for (let i = 0; i < n; i++) foes.push(place(q, faitEnnemi(q.d < 2 ? 'satyre' : k, base + plusLoin(q), { q }))); }
   for (const f of foes) { f.x0 = f.x; f.y0 = f.y; }
-  const bk = (1 + (base - 1) * PAR_NIVEAU.bossVie + (base - 1) ** 2 * PAR_NIVEAU.bossVie2) * run.mode.bossVie; const b = { type: 'boss', boss: true, niv: base + 2, hp: BOSS.vie * bk, max: BOSS.vie * bk, deg: BOSS.deg * (1 + (base - 1) * PAR_NIVEAU.bossDegats) * run.mode.bossDegats, vit: BOSS.vit, hw: 10, cd: 1.6, wind: 0, coup: 0, face: 1, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: 0, q: G.boss, x: G.boss.cx * TS + 8, y: G.boss.cy * TS, etat: 'marche' };
+  const bk = (1 + (base - 1) * PAR_NIVEAU.bossVie + (base - 1) ** 2 * PAR_NIVEAU.bossVie2) * run.mode.bossVie; const b = { type: 'boss', boss: true, niv: base + 2, hp: BOSS.vie * bk, max: BOSS.vie * bk, deg: BOSS.deg * (PAR_NIVEAU.bossDebut + (base - 1) * PAR_NIVEAU.bossDegats) * run.mode.bossDegats, vit: BOSS.vit, hw: 10, cd: 1.6, wind: 0, coup: 0, face: 1, dort: true, lent: 0, kx: 0, ky: 0, flash: 0, pas: 0, q: G.boss, x: G.boss.cx * TS + 8, y: G.boss.cy * TS, etat: 'marche' };
   b.x0 = b.x; b.y0 = b.y; foes.push(b); run.boss = b;
   save.equipe.forEach((id, i) => { const a = i / save.equipe.length * 6.28; allies.push(faitAllie(id, H.x + Math.cos(a) * 18, H.y + Math.sin(a) * 14)); });
   layer = null; flot(); camera(true); feux(); objectif(); lacher(); sauver();
@@ -298,7 +299,7 @@ const dessineFaille = f => { const o = f.ouv; if (o < .03) return; const x = Mat
 const cibles = () => run.garde ? [H, ...allies, run.garde.v] : [H, ...allies];
 const demande = e => { const d = e.v.d, ou = GRECE.minuscule(e.vers.L.nom); if (run.garde) { parler([[d.nom, 'Une personne à la fois ! Termine ta route, je ne bouge pas d\'ici.', d]]); return; }
   parler(e.rate ? [[d.nom, 'Bon. J\'ai couru plus vite que mon ombre. On retente ?', d]] : [[d.nom, `Il faut que je rejoigne ${ou}, vers ${GRECE.vers(e.v.x, e.v.y, e.vers.cx * TS, e.vers.cy * TS)}. J'ai un fragment de clef pour qui m'accompagne.`, d], [d.nom, 'Si on nous attaque, je me roule en boule. Toi, tu tapes.', d]], () => pars(e)); };
-const pars = e => { run.garde = e; Object.assign(e, { etat: 'route', i: 0, vague: 0, attaque: false, pause: .4, coince: 0, rappel: 0 }); const v = e.v; v.max = v.hp = VIE_VILLAGEOIS * (1 + (niveauEscorte(e) - 1) * PAR_NIVEAU.degats) * run.mode.degats; v.inv = 0; v.boule = false;
+const pars = e => { run.garde = e; Object.assign(e, { etat: 'route', i: 0, vague: 0, attaque: false, pause: .4, coince: 0, rappel: 0 }); const v = e.v; v.max = v.hp = VIE_VILLAGEOIS * forceCoups(niveauEscorte(e)) * run.mode.degats; v.inv = 0; v.boule = false;
   // Les camps posés sur la route s'écartent, hors de vue, le temps du trajet : seules les embuscades attaquent.
   const pts = e.chemin.filter((_, i) => i % 4 === 0).map(i => [i % mw * TS + 8, (i / mw | 0) * TS + 8]); e.ecartes = new Set(foes.filter(f => !f.boss && (f.q === e.vers || pts.some(([x, y]) => Math.hypot(x - f.x, y - f.y) < 150)))); ecarteCamps(e);
   toast('Suis-le et protège-le', '#7dffa0', 3400); };
@@ -421,7 +422,7 @@ const RITE = 1, TOUCHE_SOL = .32;
 const soigne = (c, n) => { const v = Math.min(c.max - c.hp, n); c.hp += v; if (v >= 1) fxTexte(c.x, c.y - 22, '+' + Math.round(v), '#7dffa0'); if (c !== H) fx.push({ k: 'v', e: c, t: .6, d: .6 }); };
 const reveil = C => { SON.reveil(); secousse = Math.max(secousse, .15); fx.push({ k: 'r', x: H.x, y: H.y, t: .95, d: .95 });
   for (let i = 0; i < 9; i++) { const a = i * .7 + rnd(-.2, .2), r = rnd(20, 48), x = H.x + Math.cos(a) * r, y = H.y + Math.sin(a) * r; if (!solide(x / TS | 0, y / TS | 0)) fx.push({ k: 'h', x, y, t: .85, d: .85 }); }
-  eclats(H.x + (H.dir === 'l' ? -9 : 9), H.y, 14, ['#8ff3ee', '#fff', '#5fe0d8'], 60); soigne(H, H.max * .1);
+  eclats(H.x + (H.dir === 'l' ? -9 : 9), H.y, 14, ['#8ff3ee', '#fff', '#5fe0d8'], 60); soigne(H, C.soinHeros);
   for (const a of allies) { if (a.ko) { a.ko = 0; a.hp = a.max * C.releve; const z = rnd(0, 6.28); a.x = H.x + Math.cos(z) * 24; a.y = H.y + Math.sin(z) * 20; if (!libre(a.x, a.y, 4)) { a.x = H.x; a.y = H.y; } a.inv = 1; fx.push({ k: 'v', e: a, t: .8, d: .8, fort: true }); } else soigne(a, a.max * .3 * C.soin); }
   if (run.garde && dist(run.garde.v, H) < 90) soigne(run.garde.v, run.garde.v.max * .2);
   for (const f of foes) if (!f.mort && dist(f, H) < 56) blesse(f, C.reveil, H); };
@@ -668,7 +669,7 @@ const nombre = n => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 // Ce que donne une caractéristique en ce moment, en clair.
 const bilanStat = k => { const C = calc(), A = attente(), n = capacite(), suite = PALIERS_INVOCATEUR[n];
   return { puissance: () => `${C.deg} dégâts, un coup toutes les ${nombre(A.attaque)} s`, vitalite: () => `${C.vie} points de vie`,
-    esprit: () => `Réveil toutes les ${nombre(A.reveil)} s, soins +${Math.round((C.soin - 1) * 100)} %`,
+    esprit: () => `Réveil toutes les ${nombre(A.reveil)} s, soins des invocations +${Math.round((C.soin - 1) * 100)} %, +${C.soinHeros} PV pour toi`,
     invocateur: () => `${n} invocation${n > 1 ? 's' : ''} en rêve${suite ? `, ${n + 1} à ${suite} points` : ', le maximum'}` }[k](); };
 const pSalle = () => { const max = save.lvl >= NIVEAU_MAX, reste = xpHero() - save.xp, peut = !max && save.lueurs > 0, s = n => n > 1 ? 's' : '';
   ouvrir('Salle de sport', bourse() + `<div class="row niveau"><canvas data-h></canvas><div><strong>Niveau ${save.lvl}</strong><small class="mesure"><span>Exp.</span>${jauge(max ? 1 : save.xp / xpHero(), '#ffd84a')}<span>${max ? 'max' : save.xp + '/' + xpHero()}</span></small><small>${max ? 'Niveau maximum atteint.' : `Encore ${reste} lueur${s(reste)} pour le niveau ${save.lvl + 1} : +${POINTS_NIVEAU} points de compétence.`}</small></div><div class="acts"><button class="act" data-f="verse" data-v="10" ${peut ? '' : 'disabled'}>Verser ${Math.min(10, reste, save.lueurs || 10)}</button><button class="act y" data-f="verse" data-v="tout" ${peut ? '' : 'disabled'}>${save.lueurs >= reste || !peut ? `Passer niveau ${save.lvl + 1} (${reste})` : `Tout verser (${save.lueurs})`}</button></div></div>

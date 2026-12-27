@@ -29,7 +29,7 @@ Première version jouable :
 - 4 caractéristiques pour le héros, de 0 à 50 points chacune, réglables dans `donnees.js` (`PAR_POINT` et `PALIERS_INVOCATEUR`) :
   - Puissance : +6 % de dégâts et 1 % d'attente en moins entre deux coups, par point ;
   - Vitalité : +10 points de vie par point ;
-  - Esprit : 1 % d'attente en moins pour le Réveil et +4 % de soins aux invocations, par point ;
+  - Esprit : 1 % d'attente en moins pour le Réveil et +4 % de soins aux invocations, par point. Le Réveil rend 1 point de vie au héros, +1 par point d'Esprit ;
   - Invocateur : 1 invocation en rêve au départ, 2 à 5 points, puis 3, 4, 5, 6, 7 et 8 à 13, 20, 28, 35, 43 et 50 points ;
 - une arme et une armure, en 4 raretés. Chaque objet trouvé tire ses bonus et ses effets au hasard (tout se règle dans `donnees.js` : `RARETES_OBJET`, `OBJETS`, `BONUS`, `EFFETS`) :
   - en mode normal, commun (50 % des coffres) : 1 bonus ; rare (30 %) : 1 bonus et 1 effet ; épique (15 %) : 1 bonus et 2 effets ; légendaire (5 %) : 2 bonus et 3 effets. Le Minotaure ne lâche jamais de commun (55, 33 et 12 %) ;

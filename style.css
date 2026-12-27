@@ -37,6 +37,9 @@ h1,h2,h3{font-family:var(--px);font-weight:400;line-height:1;margin:0}
 #avis{grid-column:1/-1;display:grid;gap:5px;justify-items:center}
 #boss{width:min(100%,340px);text-align:center;font:400 22px/1 var(--px);color:#fff;text-shadow:0 2px 0 var(--ink)}#boss b{font-weight:400}
 #boss .jauge{height:14px;margin-top:2px;--c:#e5484d}
+#garde{width:min(100%,240px);text-align:center;font:400 20px/1 var(--px);color:#fff;text-shadow:0 2px 0 var(--ink)}#garde b{font-weight:400}
+#garde .jauge{height:12px;margin-top:2px;--c:#5cd97e}#garde.bas .jauge{--c:#ff8a5c}
+#feux canvas{width:92px;height:32px;margin:-4px 0;image-rendering:pixelated}
 #toasts{display:grid;gap:4px;justify-items:center}
 #toasts div{border-radius:7px;background:#17133ad9;color:#fff;font:400 19px/1 var(--px);padding:5px 10px;border:2px solid var(--c,#fff);text-align:center}
 /* Commandes transparentes */
@@ -93,16 +96,18 @@ h1,h2,h3{font-family:var(--px);font-weight:400;line-height:1;margin:0}
 .chiffres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
 .chiffres div{background:#1c2447;border-radius:6px;padding:8px;text-align:center;font-size:14px;color:#cfd3ee}.chiffres b{display:block;font:400 32px/1 var(--px);color:#fff}
 .compte{display:flex;align-items:center;gap:12px;margin-bottom:12px}.compte strong{font:400 28px/1 var(--px)}.compte .jauge{height:14px}
-.sortie{border-top:2px solid var(--ink);margin-top:14px;padding-top:12px}
+.perdu{opacity:.6}.perdu strong{text-decoration:line-through}
 kbd{display:inline-block;font:600 13px/1 Figtree,sans-serif;background:var(--paper);color:var(--ink);padding:4px 6px;border-radius:4px}
 .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .act{background:#46558c;min-height:44px;padding:0 14px;border-radius:6px;font-weight:700;font-size:15px}
 .act.y{background:var(--sun);color:var(--ink)}.act:disabled{opacity:.45;cursor:default}
 .stat{grid-template-columns:minmax(0,1fr) auto auto}.stat .val{font:400 34px/1 var(--px);color:var(--sun);min-width:34px;text-align:right}
-.stat .act{width:48px;padding:0;font-size:24px}
+.stat .val i{font:400 18px/1 var(--px);color:#cfd3ee}.stat .actuel{color:#fff;font-weight:700}
+.stat .plus{display:grid;gap:6px}.stat .act{width:48px;padding:0;font-size:20px}
 .dream{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;width:100%;text-align:left;align-items:center;background:#1c2447;border-radius:6px;padding:10px;margin-bottom:8px}
 .dream canvas{width:96px;height:84px;image-rendering:pixelated}.dream strong{font:400 25px/1 var(--px);display:block}.dream small{font-size:14px;color:#cfd3ee}
 .dream:disabled{cursor:default}.dream:disabled canvas{filter:grayscale(1) brightness(.55)}.dream:not(:disabled){background:var(--sun);color:var(--ink)}.dream:not(:disabled) small{color:var(--ink)}
+.mode{display:grid;gap:3px;width:100%;text-align:left;background:#1c2447;border-radius:6px;border-left:6px solid var(--c);padding:12px 14px;margin-bottom:10px}.mode strong{font:400 28px/1 var(--px);color:var(--c)}.mode small{font-size:14px;color:#cfd3ee}.mode .gain{color:#ffe28a;font-weight:700}.mode .risque{color:#ff9db0;font-weight:700}
 .dex{margin-bottom:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}
 .dex button{background:#1c2447;height:50px;padding:0;display:grid;place-items:center;border-radius:3px;box-shadow:inset 0 0 0 2px var(--c)}.dex [aria-pressed=true]{background:var(--paper)}
 .dex div{background:#1c2447;height:50px;display:grid;place-items:center;border-radius:3px;font:400 18px/1 var(--px);color:#8d97c9}.dex canvas{width:43px;height:40px;image-rendering:pixelated}
@@ -111,6 +116,7 @@ kbd{display:inline-block;font:600 13px/1 Figtree,sans-serif;background:var(--pap
   #shell{--bas:min(228px,62vh)}
   #haut{grid-template-columns:230px minmax(0,1fr) auto}#avis{grid-area:1/2;align-content:start}
   #equipe{grid-template-columns:repeat(4,36px)}
+  #coin{grid-template-columns:auto auto}#feux{grid-area:1/1;align-self:center}#menu{grid-area:1/2}#carte{grid-area:2/1/auto/span 2}
   #stick{width:34%}
   #btns{bottom:10px}
   #goal,#talk{bottom:8px}#goal{max-width:calc(100% - 440px)}#talk{left:210px;right:210px}
@@ -125,3 +131,5 @@ kbd{display:inline-block;font:600 13px/1 Figtree,sans-serif;background:var(--pap
 .clavier #btns kbd{display:block;position:absolute;bottom:-12px;left:50%;transform:translateX(-50%)}
 .clavier #btns #bA{order:-2}.clavier #btns #bB{order:-1}
 @media(orientation:portrait){.clavier #btns{left:0;right:0;justify-content:center}}
+#reserve{position:absolute;right:-2px;top:-2px;min-width:24px;padding:3px 6px;border-radius:9px;background:#3aa5ff;color:#fff;font:400 22px/1 var(--px);text-align:center;box-shadow:0 0 0 2px var(--ink)}
+.piece{border-left:5px solid var(--r)}.row .effet{color:#e6dcff}.effet b{color:#fff}

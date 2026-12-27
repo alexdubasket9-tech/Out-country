@@ -110,6 +110,11 @@ const rite = (q, flip) => cache(['rite', q, !!flip].join(), () => forge(40, 40, 
   P.t([[14, 25], [23, 25], [28, 35.6], [9, 35.6]], c.c, o); P.t([[8, 34], [30, 34], [30, 36], [8, 36]], c.d, { sur: 1 }); P.m(24, 27, 30, 34, 2, 1.7, c.c, o); P.e(31, 35, 1.9, 1.4, c.s); visage(5, 9, 'r'); P.m(15.6, 27, 23, 27.4, 1.6, 1.5, c.d, o); P.m(15, 27, 10, 30, 1.4, 1.1, c.d, o);
 }, { flip }));
 
+// Un villageois roulé en boule, les bras sur la tête. Même toile et mêmes appuis que person.
+const boule = d => cache('boule' + d.cle, () => forge(32, 36, P => { const c = d.p, o = { trait: 1 };
+  P.e(16, 26.6, 8.6, 6.4, c.c, o); P.t([[8.4, 29], [23.6, 29], [22.4, 33], [9.6, 33]], c.d, { sur: 1 }); P.e(11.6, 32, 2.4, 1.5, c.s, o); P.e(20.4, 32, 2.4, 1.5, c.s, o);
+  P.e(16, 21.4, 6, 5.2, c.h, { trait: 1, brille: 1 }); for (const s of [-1, 1]) { P.m(16 + s * 7.6, 27, 16 + s * 6.4, 20.4, 2.1, 1.8, c.c, o); P.m(16 + s * 6.4, 20.4, 16 + s * 2.4, 18.2, 1.8, 1.5, c.s, o); } }));
+
 // ------------------------------------------------------------
 // PORTRAITS de 64 x 64, affichés dans les dialogues et sur les fiches.
 // ------------------------------------------------------------
@@ -164,5 +169,5 @@ const portrait = d => cache('por' + (d.id || d.cle), () => forge(64, 64, P => {
     if (L.chapeau) { P.e(32, 17, 29, 6.6, L.chapeau, { trait: 1 }); P.e(32, 11, 16, 11, L.chapeau, { trait: 1 }); P.t([[15, 13], [49, 13], [49, 17], [15, 17]], c.d, { sur: 1 }); for (let i = 8; i < 57; i += 4) P.p(i, 18 + (i % 8 ? 1 : 0), rampe(L.chapeau)[2]); P.voile((x, y) => y > 22 && y < 27 && Math.abs(x - 32) < 15, '#3a2050', .3); } }
   if (L.echarpe) { P.m(20, 52, 44, 52, 4, 4, c.d, o); P.m(22, 55, 42, 56, 3.4, 3.4, c.d, o); P.t([[38, 55], [45, 55], [47, 65], [39, 65]], c.d, o); }
 }));
-Object.assign(PIX, { HERO, HERO_FRAPPE, person, vignette, rite, portrait, PX: 16, PY: 32 });
+Object.assign(PIX, { HERO, HERO_FRAPPE, person, boule, vignette, rite, portrait, PX: 16, PY: 32 });
 }

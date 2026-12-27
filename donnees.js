@@ -211,9 +211,9 @@ const EFFETS = {
 const MODES = {
   normal:    { nom: 'Normal',    c: '#7dffa0', dit: 'Le rêve tel que tu le connais.', ennemis: [1, 25], conseil: 'niveau 1 à 25', nombre: 0, vie: 1, degats: .65, bossVie: 1, bossDegats: .57, lueurs: 1,
     coffre: { commun: 50, rare: 30, epique: 15, legendaire: 5 }, boss: { commun: 0, rare: 55, epique: 33, legendaire: 12 }, defunts: { commun: 62, rare: 26, epique: 10, legendaire: 2 } },
-  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', ennemis: [26, 26], conseil: 'à partir du niveau 25, bien équipé', nombre: .25, vie: 1.05, degats: .7, bossVie: 1, bossDegats: .54, lueurs: 1.4,
+  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', ennemis: [26, 26], conseil: 'à partir du niveau 25, bien équipé', meduse: .2, nombre: .25, vie: 1.05, degats: .7, bossVie: 1, bossDegats: .54, lueurs: 1.4,
     coffre: { commun: 35, rare: 35, epique: 21, legendaire: 9 }, boss: { commun: 0, rare: 42, epique: 38, legendaire: 20 }, defunts: { commun: 46, rare: 33, epique: 16, legendaire: 5 } },
-  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', ennemis: [58, 58], conseil: 'à partir du niveau 50, avec de l\'équipement légendaire', risque: true, nombre: .5, vie: 1.3, degats: .96, bossVie: 1.62, bossDegats: 1.11, lueurs: 1.7, failles: true,
+  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', ennemis: [58, 58], conseil: 'à partir du niveau 50, avec de l\'équipement légendaire', meduse: .2, risque: true, nombre: .5, vie: 1.3, degats: .96, bossVie: 1.62, bossDegats: 1.11, lueurs: 1.7, failles: true,
     coffre: { commun: 20, rare: 36, epique: 29, legendaire: 15 }, boss: { commun: 0, rare: 28, epique: 42, legendaire: 30 }, defunts: { commun: 32, rare: 36, epique: 23, legendaire: 9 } },
 };
 // Ce que chaque niveau ajoute aux ennemis et au Minotaure (.32 = +32 % de la valeur de départ par niveau).
@@ -242,13 +242,19 @@ const ENNEMIS = {
   satyre:   { nom: 'Satyre', vie: 26, deg: 6, vit: 46, portee: 28, cad: 1.8, prep: .4, att: 'cornes', bond: true, des: 0, poids: 20, haut: 32, eclats: ['#8a4f2c', '#d99a6c', '#2a1410'] },
   harpie:   { nom: 'Harpie', vie: 26, deg: 7, vit: 44, portee: 36, cad: 2, prep: .42, att: 'serres', bond: true, vole: true, des: 1, poids: 16, haut: 34, eclats: ['#5f9ad0', '#8fc4e8', '#7b2d8e'] },
   jarre:    { nom: 'Jarre de Pandore', vie: 48, deg: 11, vit: 30, portee: 16, cad: 1.5, prep: .42, att: 'maux', des: 2, poids: 12, haut: 27, eclats: ['#d9702e', '#2b1408', '#d58af2'] },
-  gorgone:  { nom: 'Gorgone', vie: 36, deg: 9, vit: 24, portee: 74, cad: 2.3, prep: .5, att: 'regard', tir: true, des: 2, poids: 13, haut: 33, eclats: ['#4fae3c', '#b9e08a', '#a3234f'] },
+  empuse:   { nom: 'Empuse', vie: 36, deg: 9, vit: 24, portee: 74, cad: 2.3, prep: .5, att: 'flamme', tir: true, des: 2, poids: 13, haut: 33, eclats: ['#ff7a3c', '#ffd84a', '#8a5ac8'] },
+  // Ceux que Méduse appelle : on ne les croise que dans sa tanière.
+  serpent:  { nom: 'Serpent', vie: 14, deg: 6, vit: 52, portee: 30, cad: 1.7, prep: .38, att: 'morsure', bond: true, des: 99, haut: 16, eclats: ['#5fae4a', '#c8e88a', '#2a4a2c'] },
   centaure: { nom: 'Centaure', vie: 36, deg: 8, vit: 34, portee: 84, cad: 2.5, prep: .55, att: 'fleche', tir: true, des: 2, poids: 11, haut: 35, eclats: ['#a5673c', '#3a2216', '#ffd84a'] },
   cyclope:  { nom: 'Cyclope', vie: 72, deg: 12, vit: 22, portee: 24, cad: 2.3, prep: .75, att: 'massue', gros: true, des: 2, poids: 8, haut: 42, eclats: ['#c98a72', '#6b4a2e', '#fff'] },
   // Le gardien des Enfers : un seul par donjon, dans une salle éloignée.
   cerbere:  { nom: 'Cerbère', vie: 110, deg: 8, vit: 40, portee: 34, cad: 1.9, prep: .45, att: 'morsure', bond: true, feu: true, gros: true, haut: 40, eclats: ['#4a3a5e', '#e5484d', '#ffd84a'] },
 };
 const BOSS = { nom: 'Le Minotaure', vie: 800, deg: 16, vit: 30 };
+// Méduse, le boss secret. Sa quête apparaît au hasard : la chance est dans MODES (meduse), jamais en normal.
+// statues = nombre à examiner avant que la dernière n'apparaisse. pierre = secondes changé en pierre, peau = part des dégâts reçus pendant ce temps.
+// recharge = secondes entre deux usages de chaque pouvoir. serpents = nombre par coin de la grotte. rochers = nombre par saut, degatsRocher = force d'un rocher par rapport à un coup normal.
+const MEDUSE = { nom: 'Méduse', vie: 800, deg: 17, vit: 30, statues: 4, pierre: 6, peau: .5, recharge: { rayon: 10, serpents: 17, saut: 12 }, serpents: 1, rochers: 9, degatsRocher: 2 };
 
 // ------------------------------------------------------------
 // LE VILLAGE, dessiné à la main. Une lettre = une case.

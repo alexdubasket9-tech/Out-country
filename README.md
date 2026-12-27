@@ -23,7 +23,8 @@ Première version jouable :
 - des villageois cachés chez eux qui indiquent une flamme une fois sauvés, et une mini-carte qui se dévoile en explorant ;
 - des lieux composés : chaque lieu a son plan (tombes en rangées, vergers, tentes autour du feu...), les chemins restent dégagés, et un objet posé avant chaque passage annonce le lieu suivant ;
 - 3 coffres (équipement et lueurs) et 3 tombes (défunts et lueurs) par rêve, cachés loin les uns des autres, du plus proche au plus lointain ;
-- 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Gorgone, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;
+- 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Empuse, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;
+- un boss secret, Méduse : 1 rêve sur 5 en difficile et en extrême, jamais en normal. Une quête secondaire s'annonce au départ : examiner 4 statues de pierre, puis une 5e qui ouvre un trou vers sa tanière. Rayon rouge qui change en pierre pendant 6 secondes, serpents venus des quatre coins, saut qui fait tomber des rochers et coup de queue. La battre donne un objet et une invocation, jamais commune. Réglages dans `MEDUSE` et `MODES` (`meduse`), dans `donnees.js` ;
 - la faux spectrale du héros, qui apparaît à chaque attaque ;
 - des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s au départ), réglables, comme les fontaines, les secondes chances (0 pour l'instant), la quête, les vagues, les embuscades, la vie des villageois, les coffres, les tombes et le prix des niveaux, en haut de `donnees.js` ;
 - 4 caractéristiques pour le héros, de 0 à 50 points chacune, réglables dans `donnees.js` (`PAR_POINT` et `PALIERS_INVOCATEUR`) :
@@ -79,5 +80,6 @@ Il n'y a rien à installer : télécharge le dossier et ouvre `index.html` dans 
 | `monde-grec.js` | le monde grec : lieux, carte aléatoire, sol, mer, vie des animaux et des villageois |
 | `objets-grecs.js` | les dessins du monde grec et leurs variantes : maisons, ruines, rochers, arbres, bateaux |
 | `sprites.js` | les petits dessins : âmes, vignettes des rêves, boutons |
+| `meduse.js` | Méduse, sa tanière, les statues, le trou, le rayon et les rochers |
 | `jeu.js` | les règles, les combats, les donjons, la sauvegarde |
 | `index.html` et `style.css` | la page et son apparence |

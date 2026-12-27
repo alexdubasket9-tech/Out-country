@@ -16,6 +16,10 @@ Première version jouable :
   - les escortes : 3 villageois à raccompagner d'un village à l'autre. Ils ont des points de vie, se roulent en boule pendant les 2 embuscades du trajet, et donnent chacun un fragment de clef. S'ils tombent à zéro, ils rentrent chez eux et on peut recommencer ;
 - 2 fontaines par rêve, une assez près du départ et une loin : elles soignent l'équipe et sont le seul endroit pour rentrer au village ;
 - un vrai risque : les défunts (doublons compris) et l'équipement trouvés pendant un rêve ne sont gardés qu'en rentrant par une fontaine ou en battant le Minotaure. Tomber, ou fermer le jeu en plein rêve, les fait perdre ; les lueurs restent. Les ennemis ne lâchent pas de vie ;
+- 3 modes de difficulté pour le monde grec, choisis juste après le monde (tout se règle dans `MODES` et `FAILLE`, dans `donnees.js`) :
+  - normal ;
+  - difficile : ennemis plus nombreux et plus forts, Minotaure renforcé, plus de lueurs et de meilleures chances de rareté pour l'équipement et les invocations ;
+  - extrême : encore plus dur et plus généreux, avec des failles (3 au maximum par rêve) qui s'ouvrent au hasard près du héros et déversent une horde de 14 ennemis. La battre rapporte 50 lueurs, fuir assez loin referme la faille ;
 - des villageois cachés chez eux qui indiquent une flamme une fois sauvés, et une mini-carte qui se dévoile en explorant ;
 - des lieux composés : chaque lieu a son plan (tombes en rangées, vergers, tentes autour du feu...), les chemins restent dégagés, et un objet posé avant chaque passage annonce le lieu suivant ;
 - 3 coffres (équipement et lueurs) et 3 tombes (défunts et lueurs) par rêve, cachés loin les uns des autres, du plus proche au plus lointain ;
@@ -28,7 +32,7 @@ Première version jouable :
   - Esprit : 1 % d'attente en moins pour le Réveil et +4 % de soins aux invocations, par point ;
   - Invocateur : 1 invocation en rêve au départ, 2 à 5 points, puis 3, 4, 5, 6, 7 et 8 à 13, 20, 28, 35, 43 et 50 points ;
 - une arme et une armure, en 4 raretés. Chaque objet trouvé tire ses bonus et ses effets au hasard (tout se règle dans `donnees.js` : `RARETES_OBJET`, `OBJETS`, `BONUS`, `EFFETS`) :
-  - commun (50 % des coffres) : 1 bonus ; rare (30 %) : 1 bonus et 1 effet ; épique (15 %) : 1 bonus et 2 effets ; légendaire (5 %) : 2 bonus et 3 effets. Le Minotaure ne lâche jamais de commun (55, 33 et 12 %) ;
+  - en mode normal, commun (50 % des coffres) : 1 bonus ; rare (30 %) : 1 bonus et 1 effet ; épique (15 %) : 1 bonus et 2 effets ; légendaire (5 %) : 2 bonus et 3 effets. Le Minotaure ne lâche jamais de commun (55, 33 et 12 %) ;
   - effets d'arme, tous lancés avec le coup de faux : grande faux, faux lancée, ronde de faux (1 à 3), pluie de faux (3 à 8) ;
   - effets d'armure : onde de choc, esquives en réserve (2 à 4), ossements (2 à 10), sang partagé, cercueil piégé (1 à 3) ;
   - au garage : équiper, améliorer, recycler contre des lueurs ;

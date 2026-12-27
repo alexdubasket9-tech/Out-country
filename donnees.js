@@ -40,10 +40,10 @@ const STATS = {
 };
 
 const RARETES = {
-  commun:     { nom: 'Commun',     c: '#c9c4d8', poids: 60 },
-  peu_commun: { nom: 'Peu commun', c: '#5cd97e', poids: 27 },
-  rare:       { nom: 'Rare',       c: '#4db0f5', poids: 10 },
-  epique:     { nom: 'Épique',     c: '#d58af2', poids: 3 },
+  commun:     { nom: 'Commun',     c: '#c9c4d8' },
+  peu_commun: { nom: 'Peu commun', c: '#5cd97e' },
+  rare:       { nom: 'Rare',       c: '#4db0f5' },
+  epique:     { nom: 'Épique',     c: '#d58af2' },
 };
 const TOTAL_DEFUNTS = 85;   // la collection complète visée
 const MAX_EQUIPE = PALIERS_INVOCATEUR.length; // 8
@@ -99,12 +99,12 @@ const DEFUNTS = [
 // ÉQUIPEMENT : une arme et une armure. Chaque objet trouvé tire ses bonus et ses effets au hasard.
 // ------------------------------------------------------------
 // bonus = nombre de bonus de statistiques, effets = nombre d'effets d'attaque ou de défense,
-// coffre et boss = chances d'apparition en %, recycle = lueurs rendues au garage.
+// recycle = lueurs rendues au garage.
 const RARETES_OBJET = {
-  commun:     { nom: 'Commun',     c: '#c9c4d8', bonus: 1, effets: 0, coffre: 50, boss: 0,  recycle: 8 },
-  rare:       { nom: 'Rare',       c: '#4db0f5', bonus: 1, effets: 1, coffre: 30, boss: 55, recycle: 20 },
-  epique:     { nom: 'Épique',     c: '#d58af2', bonus: 1, effets: 2, coffre: 15, boss: 33, recycle: 45 },
-  legendaire: { nom: 'Légendaire', c: '#ffa53c', bonus: 2, effets: 3, coffre: 5,  boss: 12, recycle: 100 },
+  commun:     { nom: 'Commun',     c: '#c9c4d8', bonus: 1, effets: 0, recycle: 8 },
+  rare:       { nom: 'Rare',       c: '#4db0f5', bonus: 1, effets: 1, recycle: 20 },
+  epique:     { nom: 'Épique',     c: '#d58af2', bonus: 1, effets: 2, recycle: 45 },
+  legendaire: { nom: 'Légendaire', c: '#ffa53c', bonus: 2, effets: 3, recycle: 100 },
 };
 // Les pièces. depart = équipement de départ, sans bonus et jamais dans un coffre.
 // avant = ce que devient une pièce trouvée avant les raretés : bonus, effets, améliorations offertes pour ne rien perdre.
@@ -145,6 +145,21 @@ const EFFETS = {
   partage:  { type: 'armure', nom: 'Sang partagé', v: [.06, .09, .12], dit: v => `chaque coup reçu rend ${Math.round(v * 100)} % de vie à tes invocations` },
   cercueil: { type: 'armure', nom: 'Cercueil piégé', v: [1, 2, 3], force: .6, dit: v => `chaque esquive laisse ${v} cercueil${v > 1 ? 's' : ''} qui explose${v > 1 ? 'nt' : ''} au contact d'un ennemi` },
 };
+
+// Les modes de difficulté du monde grec, choisis au moment de dormir. Le mode normal ne change rien.
+// niveau = niveaux en plus pour chaque ennemi, nombre = ennemis en plus dans chaque groupe (.25 = un quart), vie et degats = ceux des ennemis, bossVie et bossDegats = ceux du Minotaure,
+// lueurs = lueurs données par les ennemis et le Minotaure, coffre et boss = chances de rareté des objets, defunts = chances de rareté des invocations, en %.
+const MODES = {
+  normal:    { nom: 'Normal',    c: '#7dffa0', dit: 'Le rêve tel que tu le connais.', nombre: 0, vie: 1, degats: 1, bossVie: 1, bossDegats: 1, lueurs: 1,
+    coffre: { commun: 50, rare: 30, epique: 15, legendaire: 5 }, boss: { commun: 0, rare: 55, epique: 33, legendaire: 12 }, defunts: { commun: 60, peu_commun: 27, rare: 10, epique: 3 } },
+  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', nombre: .25, vie: 1.2, degats: 1.2, bossVie: 1.25, bossDegats: 1.2, lueurs: 1.4,
+    coffre: { commun: 35, rare: 35, epique: 21, legendaire: 9 }, boss: { commun: 0, rare: 42, epique: 38, legendaire: 20 }, defunts: { commun: 46, peu_commun: 31, rare: 16, epique: 7 } },
+  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', niveau: 2, nombre: .5, vie: 1.3, degats: 1.3, bossVie: 1.7, bossDegats: 1.45, lueurs: 1.7, failles: true,
+    coffre: { commun: 20, rare: 36, epique: 29, legendaire: 15 }, boss: { commun: 0, rare: 28, epique: 42, legendaire: 30 }, defunts: { commun: 32, peu_commun: 33, rare: 23, epique: 12 } },
+};
+// Les failles du mode extrême : une déchirure s'ouvre près du héros, à un moment au hasard, et une horde en sort.
+// attente = secondes entre deux failles (au hasard entre les deux), max = failles par rêve, alerte = secondes pour se préparer, ennemis = taille de la horde, lueurs = récompense si elle est toute battue.
+const FAILLE = { attente: [90, 210], max: 3, alerte: 2.5, ennemis: 14, lueurs: 50 };
 
 // Les 4 rêves. Un seul est construit pour l'instant.
 const REVES = [

@@ -173,7 +173,7 @@ const vaMaison = (lit) => { scene = 'maison'; map = INTERIEUR; mh = map.length; 
 let but = '';
 const objectif = () => { let t = ''; const n = Object.keys(save.defunts).length;
   if (scene === 'village' && !n) t = 'Rentre chez toi : toit rouge'; if (scene === 'maison' && !n) t = 'Approche du lit et appuie sur la main';
-  if (scene === 'donjon' && !n) t = 'Approche de la stèle et appuie sur la main';
+  if (scene === 'donjon' && !n) t = 'Approche de la tombe et appuie sur la main';
   but = t; };
 const proche = () => { // ce avec quoi le héros peut interagir ici
   let best = null, bd = 40; const test = (x, y, f, r = 24, mot = 'Lire', icone = 'main') => { const d = Math.hypot(H.x - x, H.y - 4 - y); if (d < Math.min(bd, r)) { bd = d; best = { x, y, f, mot, icone }; } };
@@ -205,9 +205,8 @@ const vaDonjon = seed => {
   Object.assign(H, { faux: 0, rcd: 0, rite: 0, tampon: 0, x: G.cells[0].cx * TS + 8, y: G.cells[0].cy * TS + 8, max: c.vie, hp: c.vie, cd: 0, dash: 0, dcd: 0, inv: 1, dir: 'd' });
   run = { G, vus: new Set(), ames: [], lueurs: 0, tues: 0, t0: time, vu: new Uint8Array(mw * mh), boss: null, fini: false, chances: SECONDES_CHANCES, retour: { x: H.x, y: H.y }, lieux: new Set() };
   const base = 1 + save.victoires * 3; const autres = G.cells.filter(q => q.t === 'salle');
-  if (!Object.keys(save.defunts).length) objs.push({ k: 'stele', x: H.x + 28, y: H.y, id: 'lysandre', q: G.cells[0] });
-  for (const q of autres) if (q.L.tresor) objs.push(place(q, { k: q.L.tresor, q, hw: 7 }));
-  for (const t of G.tresors) objs.push({ k: 'coffre', x: t.x, y: t.y, q: t.q, hw: 7 }); // en haut des grands escaliers
+  const premier = !Object.keys(save.defunts).length; if (premier) { objs.push({ k: 'stele', x: H.x + 28, y: H.y, id: 'lysandre', q: G.cells[0] }); G.tresors.splice(G.tresors.findIndex(t => t.k === 'stele'), 1); } // au tout premier rêve, une des tombes est au départ
+  for (const t of G.tresors) objs.push({ k: t.k, x: t.x, y: t.y, q: t.q, hw: 7 }); // leurs cachettes sont choisies avec la carte, dans monde-grec.js
   // Chaque lieu a ses gardiens. Près du départ ils sont moins nombreux, et les plus dangereux n'y sont pas.
   for (const q of autres) { const l = q.L.foes || []; if (!l.length) continue; const n = Math.max(2, l.length - (q.d < 2 ? 2 : q.d < 3 ? 1 : 0)) + Math.min(2, save.victoires); for (let i = 0; i < n; i++) { const k = l[i % l.length], niv = base + plusLoin(q); foes.push(place(q, faitEnnemi(q.d >= (ENNEMIS[k].des || 0) || k === 'cerbere' ? k : 'satyre', niv, { q }))); } }
   for (const q of G.patrouilles) { const k = pick(['satyre', 'spartoi', 'harpie']), n = q.d < 3 ? 2 : 3; for (let i = 0; i < n; i++) foes.push(place(q, faitEnnemi(q.d < 2 ? 'satyre' : k, base + plusLoin(q), { q }))); }
@@ -231,10 +230,12 @@ const majFlammes = dt => { for (const f of run.G.flammes) { if (f.vague === unde
   const n = run.G.flammes.filter(e => !e.on).length; if (n) toast(n === 1 ? 'Flamme allumée. Plus qu\'une !' : `Flamme allumée. Encore ${n}`, '#ffd84a', 3600); else { for (const l of map) for (let x = 0; x < l.length; x++) if (l[x] === 8) l[x] = 1; const B = run.G.boss; toast('La porte du Minotaure est ouverte, vers ' + GRECE.vers(H.x, H.y, B.cx * TS, B.cy * TS), '#e5484d', 6000); } } };
 const feux = () => { const n = run.G.flammes.filter(f => f.on).length; $('feux').innerHTML = run.G.flammes.map((f, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); $('feux').setAttribute('aria-label', `Flammes allumées : ${n} sur ${run.G.flammes.length}`); };
 const ouvre = o => { if (foes.some(f => f.q === o.q && !f.mort)) { toast('Des ennemis la gardent encore'); return; } o.fait = true;
-  if (o.k === 'stele') { const id = o.id || tirage(); for (let i = 0; i < 14; i++) fx.push({ k: 'p', x: o.x, y: o.y - 8, vx: rnd(-40, 40), vy: rnd(-60, 0), t: .7, c: '#8ff3ee' }); gagneDefunt(id, o.x, o.y + 12); objectif(); if (o.id) toast('Il se bat à tes côtés. À toi de frapper avec la faux', '#fff', 4500); }
-  else { SON.prend(); const l = 12 + (Math.random() * 10 | 0); lueurs(l); if (Math.random() < .75) gagneObjet(); else gagneDefunt(tirage(), o.x, o.y + 12); } };
+  const n = 12 + (Math.random() * 10 | 0), reste = objs.filter(e => e.k === o.k && !e.fait).length, nom = o.k === 'stele' ? 'tombe' : 'coffre'; lueurs(n); fxTexte(o.x, o.y - 26, `+${n}`, '#ffd84a');
+  if (o.k === 'stele') { const id = o.id || tirage(); for (let i = 0; i < 14; i++) fx.push({ k: 'p', x: o.x, y: o.y - 8, vx: rnd(-40, 40), vy: rnd(-60, 0), t: .7, c: '#8ff3ee' }); gagneDefunt(id, o.x, o.y + 12); objectif(); } else { SON.prend(); gagneObjet(); }
+  if (o.id) toast('Il se bat à tes côtés. À toi de frapper avec la faux', '#fff', 4500); else toast(reste ? `Encore ${reste} ${nom}${reste > 1 ? 's' : ''} à trouver` : o.k === 'stele' ? 'C\'était la dernière tombe' : 'C\'était le dernier coffre', '#fff', 3800); };
 const lueurs = n => { save.lueurs += n; if (run) run.lueurs += n; };
-const gagneObjet = () => { const l = Object.keys(OBJETS).filter(k => !(k in save.objets)); if (!l.length) { lueurs(25); toast('+25 lueurs', '#ffd84a'); return; } const k = pick(l), o = OBJETS[k]; save.objets[k] = 0; const cur = save[o.type]; if (cur === 'baton' || cur === 'pyjama') { save[o.type] = k; const v = calc().vie; H.hp += Math.max(0, v - H.max); H.max = v; toast(`${o.nom} équipé : ${o.desc}`, '#ffd84a', 3800); } else toast(`${o.nom} trouvé, à équiper au garage`, '#ffd84a', 3800); sauver(); };
+// Une pièce d'équipement pas encore trouvée ; quand elles le sont toutes, l'une d'elles s'améliore.
+const gagneObjet = () => { const l = Object.keys(OBJETS).filter(k => !(k in save.objets)); if (!l.length) { const m = Object.keys(save.objets).filter(k => !['baton', 'pyjama'].includes(k) && save.objets[k] < 9); if (!m.length) { lueurs(25); toast('+25 lueurs', '#ffd84a'); return; } const k = pick(m); save.objets[k]++; toast(`${OBJETS[k].nom} passe à +${save.objets[k]}`, '#ffd84a', 3800); sauver(); return; } const k = pick(l), o = OBJETS[k]; save.objets[k] = 0; const cur = save[o.type]; if (cur === 'baton' || cur === 'pyjama') { save[o.type] = k; const v = calc().vie; H.hp += Math.max(0, v - H.max); H.max = v; toast(`${o.nom} équipé : ${o.desc}`, '#ffd84a', 3800); } else toast(`${o.nom} trouvé, à équiper au garage`, '#ffd84a', 3800); sauver(); };
 
 // champ de distance vers le héros : les ennemis et l'équipe contournent les murs
 let field = null, fT = 0;

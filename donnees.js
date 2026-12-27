@@ -7,6 +7,8 @@ const LATENCE = { attaque: 2, reveil: 10, esquive: 4 };
 const FORCE_FAUX = 3; // chaque point de dégâts compte pour 3 : on frappe rarement, mais fort
 const VAGUES = 3; // vagues de gardiens à repousser pour allumer une flamme sacrée
 const SECONDES_CHANCES = 2; // nombre de fois où le héros se relève à la dernière source pendant un rêve
+const COFFRES = 3; // coffres par rêve : de l'équipement et quelques lueurs
+const TOMBES = 3; // tombes par rêve : un défunt à recruter et quelques lueurs
 
 // Les 4 caractéristiques du héros.
 const STATS = {

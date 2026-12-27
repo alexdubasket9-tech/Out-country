@@ -44,6 +44,7 @@ Première version jouable :
   | Vagabond | Assassin, Archer | Arbalétrier | Poseur de pièges | |
   | Magicien | Sorcier, Mage blanc | Mage noir | Nécromancien | |
 
+- à la toute première tombe, le joueur choisit une classe et reçoit au hasard un de ses 2 communs ;
 - en mode normal, une tombe donne un commun (62 %), un rare (26 %), un épique (10 %) ou un légendaire (2 %). Le Minotaure ne donne jamais de commun ;
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;

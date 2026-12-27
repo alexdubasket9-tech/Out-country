@@ -108,6 +108,7 @@ kbd{display:inline-block;font:600 13px/1 Figtree,sans-serif;background:var(--pap
 .dream canvas{width:96px;height:84px;image-rendering:pixelated}.dream strong{font:400 25px/1 var(--px);display:block}.dream small{font-size:14px;color:#cfd3ee}
 .dream:disabled{cursor:default}.dream:disabled canvas{filter:grayscale(1) brightness(.55)}.dream:not(:disabled){background:var(--sun);color:var(--ink)}.dream:not(:disabled) small{color:var(--ink)}
 .mode{display:grid;gap:3px;width:100%;text-align:left;background:#1c2447;border-radius:6px;border-left:6px solid var(--c);padding:12px 14px;margin-bottom:10px}.mode strong{font:400 28px/1 var(--px);color:var(--c)}.mode small{font-size:14px;color:#cfd3ee}.mode .gain{color:#ffe28a;font-weight:700}.mode .risque{color:#ff9db0;font-weight:700}
+.classe .duo{display:flex;align-items:center;gap:14px;margin-top:6px;font-weight:700}.duo span{display:flex;align-items:center;gap:8px}.duo i{color:#cfd3ee}.duo canvas{width:56px;height:56px;image-rendering:pixelated}
 .dex{margin-bottom:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}
 .dex button{background:#1c2447;height:50px;padding:0;display:grid;place-items:center;border-radius:3px;box-shadow:inset 0 0 0 2px var(--c)}.dex [aria-pressed=true]{background:var(--paper)}
 #pb .traits{display:flex;flex-wrap:wrap;gap:0 12px}.traits .bon{color:#8df0a8}.traits .mal{color:#ff9db0}

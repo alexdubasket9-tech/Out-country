@@ -53,9 +53,9 @@ const MAX_EQUIPE = PALIERS_INVOCATEUR.length; // 8
 
 // Les 3 classes d'invocations.
 const CLASSES = {
-  force:    { nom: 'Force',    c: '#ff8a6a', dit: 'Ils tiennent la première ligne.' },
-  vagabond: { nom: 'Vagabond', c: '#7dd87a', dit: 'Rapides et précis, ils frappent de loin ou dans le dos.' },
-  magicien: { nom: 'Magicien', c: '#b9a0ff', dit: 'Feu, lumière, sang et zombies.' },
+  force:    { nom: 'Force',    c: '#ff8a6a', dit: 'Du corps à corps, en première ligne.' },
+  vagabond: { nom: 'Vagabond', c: '#7dd87a', dit: 'Des coups rapides, de loin ou dans le dos.' },
+  magicien: { nom: 'Magicien', c: '#b9a0ff', dit: 'Des éléments à distance, ou la lumière au corps à corps.' },
 };
 // Bonus et malus d'une invocation, en part de la valeur de base : .15 = +15 %, -.2 = -20 %.
 const TRAITS = {

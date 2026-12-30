@@ -250,11 +250,11 @@ const ENNEMIS = {
   // Le gardien des Enfers : un seul par donjon, dans une salle éloignée.
   cerbere:  { nom: 'Cerbère', vie: 110, deg: 8, vit: 40, portee: 34, cad: 1.9, prep: .45, att: 'morsure', bond: true, feu: true, gros: true, haut: 40, eclats: ['#4a3a5e', '#e5484d', '#ffd84a'] },
 };
-const BOSS = { nom: 'Le Minotaure', vie: 800, deg: 16, vit: 30 };
+const BOSS = { nom: 'Le Minotaure', vie: 800, deg: 16, vit: 30, defunts: ['rare', 'epique', 'legendaire'] };
 // Méduse, le boss secret. Sa quête est cachée dans chaque rêve des modes qui ont meduse: true (MODES), jamais en normal.
 // statues = nombre à examiner, la première ouvre la quête et la dernière ouvre le trou (SECRETS, dans monde-grec.js, doit suivre). pierre = secondes changé en pierre, peau = part des dégâts reçus pendant ce temps.
-// recharge = secondes entre deux usages de chaque pouvoir. serpents = nombre par coin de la grotte. rochers = nombre par saut, degatsRocher = force d'un rocher par rapport à un coup normal.
-const MEDUSE = { nom: 'Méduse', vie: 800, deg: 17, vit: 30, statues: 3, pierre: 6, peau: .5, recharge: { rayon: 10, serpents: 17, saut: 12 }, serpents: 1, rochers: 9, degatsRocher: 2 };
+// recharge = secondes entre deux usages de chaque pouvoir. serpents = nombre par coin de la grotte. rochers = nombre par saut, degatsRocher = force d'un rocher par rapport à un coup normal. defunts = raretés possibles de l'invocation gagnée.
+const MEDUSE = { nom: 'Méduse', vie: 800, deg: 17, vit: 30, statues: 3, pierre: 6, peau: .5, recharge: { rayon: 10, serpents: 17, saut: 12 }, serpents: 1, rochers: 9, degatsRocher: 2, defunts: ['epique', 'legendaire'] };
 
 // ------------------------------------------------------------
 // LE VILLAGE, dessiné à la main. Une lettre = une case.

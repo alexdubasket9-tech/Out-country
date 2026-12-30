@@ -18,7 +18,7 @@ const mulberry = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>
 
 // ---------------- sauvegarde ----------------
 const KEY = 'defunts-save-1';
-const neuf = (gen = 0) => ({ v: 1, gen, t: 0, intro: false, lvl: 1, xp: 0, pts: POINTS_NIVEAU, stats: Object.fromEntries(Object.keys(STATS).map(k => [k, 0])),
+const neuf = (gen = 0) => ({ v: 1, gen, t: 0, intro: false, look: null, lvl: 1, xp: 0, pts: POINTS_NIVEAU, stats: Object.fromEntries(Object.keys(STATS).map(k => [k, 0])),
   lueurs: 0, defunts: {}, equipe: [], sac: [{ u: 'baton', id: 'baton', s: [], m: [], n: 0 }, { u: 'pyjama', id: 'pyjama', s: [], m: [], n: 0 }], jetes: [], arme: 'baton', armure: 'pyjama', victoires: 0, reves: 0, son: true });
 const ANCIENS = ['lysandre', 'daphne', 'nikos', 'theano', 'kallias', 'melitta', 'pyrrhos', 'cassandra'];
 const entier = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.floor(+v), a, b) : d;
@@ -34,9 +34,11 @@ const piecePropre = p => { if (!p || !Object.hasOwn(OBJETS, p.id) || !/^[\w-]{1,
   return { u: String(p.u), id: p.id, s: garde(p.s, BONUS, r.bonus), m: garde(p.m, EFFETS, r.effets), n: entier(p.n, 0, 12, 0) }; };
 let nouvelles = false; // invocations d'avant les classes : la collection repart de zéro, le héros garde tout le reste
 let converti = false; // équipement d'avant les raretés : converti sans rien perdre
+// L'apparence du héros ; null tant qu'elle n'a pas été choisie (nouvelle partie, ou partie d'avant ce choix).
+const lookPropre = a => a && Object.hasOwn(GENRES, a.genre) && Object.hasOwn(COIFFURES[a.genre], a.coiffure) && Object.hasOwn(TENUES, a.tenue) ? { genre: a.genre, coiffure: a.coiffure, tenue: a.tenue } : null;
 const propre = o => { // relit une sauvegarde sans jamais faire confiance à son contenu
   const s = neuf(); if (!o || typeof o !== 'object') return s;
-  s.gen = entier(o.gen, 0, 1e6, 0); s.t = entier(o.t, 0, 1e15, 0); s.intro = !!o.intro; s.son = o.son !== false;
+  s.gen = entier(o.gen, 0, 1e6, 0); s.t = entier(o.t, 0, 1e15, 0); s.intro = !!o.intro; s.look = lookPropre(o.look); s.son = o.son !== false;
   s.lvl = entier(o.lvl, 1, NIVEAU_MAX, 1); s.xp = entier(o.xp, 0, prixNiveau(s.lvl) - 1, 0); s.lueurs = entier(o.lueurs, 0, 1e7, 0);
   s.victoires = entier(o.victoires, 0, 1e6, 0); s.reves = entier(o.reves, 0, 1e6, 0);
   const ancien = !!o.stats && 'force' in o.stats; if (ancien && s.lvl > 1) rendus = true;
@@ -61,7 +63,7 @@ const fusion = (a, b) => {
   s.jetes = [...new Set([...o.jetes, ...s.jetes])].slice(-300); s.sac = s.sac.filter(p => !s.jetes.includes(p.u));
   for (const p of o.sac) { if (!s.sac.some(z => z.u === p.u) && !s.jetes.includes(p.u)) s.sac.push({ ...p }); } // une pièce connue des deux garde son niveau le plus récent, même s'il a baissé
   for (const [t, d] of [['arme', 'baton'], ['armure', 'pyjama']]) if (!s.sac.some(p => p.u === s[t])) s[t] = d;
-  s.intro = a.intro || b.intro; return s;
+  s.intro = a.intro || b.intro; s.look = n.look || o.look; return s;
 };
 let save = neuf();
 const lire = () => { try { return propre(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return neuf(); } };
@@ -86,7 +88,7 @@ const connecter = async () => {
     if (!db || !user) return; const id = await user.id(); if (!id) return;
     const d = db.collection('data/users/' + id).doc('partie'); const s = await d.get();
     if (s.metadata?.fromCache && !s.exists) return;
-    if (s.exists) { const enCours = avant && save; save = fusion(acquis(), propre(s.data())); if (scene === 'village') peupler();
+    if (s.exists) { const enCours = avant && save; save = fusion(acquis(), propre(s.data())); if (save.look) PIX.habille(save.look); if (scene === 'village') peupler();
       if (enCours) { avant = photo(save); save.lueurs += enJeu(); save.sac.push(...run.objets); for (const i of run.ames) save.defunts[i] ? save.defunts[i].lvl++ : save.defunts[i] = { ...enCours.defunts[i] }; // un rêve est en cours : son butin reste à part
         save.equipe = enCours.equipe.filter(i => save.defunts[i]); for (const t of ['arme', 'armure']) if (save.sac.some(p => p.u === enCours[t])) save[t] = enCours[t]; } }
     doc = d; if (s.exists || save.intro) enLigne();
@@ -186,7 +188,7 @@ let lames = [], pieges = []; // les faux et les os lancés par l'équipement, le
 let boues = [], poses = []; // la boue du mercenaire, les pièges du poseur
 let allies = [], foes = [], shots = [], items = [], fx = [], objs = [], habitants = [];
 const cam = { x: 0, y: 0 };
-const solideVillage = c => 'THLBMS~'.includes(c), solideInt = c => '#lbp'.includes(c);
+const solideVillage = c => 'THLBMS~'.includes(c), solideInt = c => '#lbpm'.includes(c);
 const at = (tx, ty) => ty < 0 || tx < 0 || ty >= mh || tx >= mw ? null : map[ty][tx];
 const solide = (tx, ty) => { const c = at(tx, ty); if (c === null) return true; if (scene === 'donjon') return c !== 1; return scene === 'maison' ? solideInt(c) : solideVillage(c); };
 const libre = (x, y, hw) => { const h = Math.min(hw, 5); return !solide((x - hw) / TS | 0, (y - h) / TS | 0) && !solide((x + hw) / TS | 0, (y - h) / TS | 0) && !solide((x - hw) / TS | 0, (y + 2) / TS | 0) && !solide((x + hw) / TS | 0, (y + 2) / TS | 0); };
@@ -216,6 +218,7 @@ const objectif = () => { let t = ''; const n = Object.keys(save.defunts).length;
   if (scene === 'village' && !n) t = 'Rentre chez toi : toit rouge'; if (scene === 'maison' && !n) t = 'Approche du lit et appuie sur la main';
   if (scene === 'donjon' && !n) t = 'Approche de la tombe et appuie sur la main';
   but = t; };
+const MIROIR = { x: 25, y: 104 }; // le pied du miroir de la chambre, sur la lettre m d'INTERIEUR
 const proche = () => { // ce avec quoi le héros peut interagir ici
   let best = null, bd = 40; const test = (x, y, f, r = 24, mot = 'Lire', icone = 'main') => { const d = Math.hypot(H.x - x, H.y - 4 - y); if (d < Math.min(bd, r)) { bd = d; best = { x, y, f, mot, icone }; } };
   if (scene === 'village') {
@@ -225,7 +228,7 @@ const proche = () => { // ce avec quoi le héros peut interagir ici
       if (c === 'M') test(x * TS + 8, y * TS + 8, () => parler([['Boîte aux lettres', '312 mails non lus. Heureusement, ici, on ne reçoit que des lettres.']]));
       if (c === 'B') test(x * TS + 8, y * TS + 10, () => parler([['', 'Un banc, un lac. Rien à cocher sur aucune liste.']]), 20, 'Regarder'); }
   }
-  if (scene === 'maison') { test(48, 56, lit, 34, 'Dormir'); test(120, 62, () => parler([['Ordinateur', 'Éteint. Il est très bien comme ça.']]), 24, 'Regarder'); }
+  if (scene === 'maison') { test(48, 56, lit, 34, 'Dormir'); test(120, 62, () => parler([['Ordinateur', 'Éteint. Il est très bien comme ça.']]), 24, 'Regarder'); test(MIROIR.x, MIROIR.y - 12, () => creation(() => {}, true), 34, 'Se regarder'); }
   if (scene === 'donjon' && run.monde) { const e = run.echelle; if (e) test(e.x, e.y - 6, remonte, 30, 'Remonter'); return best; }
   if (scene === 'donjon' && run.meduse && !run.fini && !foes.some(f => !f.dort && !f.mort && dist(f, H) < 90)) { const M = run.meduse; for (const s of M.statues) if (M.vaincue === s.vue) test(s.x, s.y - 6, () => M.vaincue ? merci(s) : examine(s), 28, M.vaincue ? 'Parler' : 'Examiner', M.vaincue ? 'bulle' : 'main'); if (M.trou && !M.vaincue) test(M.trou.x, M.trou.y - 4, bord, 34, 'Sauter'); }
   if (scene === 'donjon') if (!foes.some(f => !f.dort && !f.mort && dist(f, H) < 70)) for (const o of objs) if (!o.fait) test(o.x, o.y - 6, () => ouvre(o), 24, o.k === 'stele' ? 'Réveiller' : 'Ouvrir');
@@ -710,7 +713,7 @@ const dessineTir = s => { if (PIX.tirAllie(g, s, time)) return; const l = Math.h
   R(g, s.x - 3, s.y - 3, 7, 7, '#17133a'); R(g, s.x - 2, s.y - 2, 5, 5, s.c); if (s.k === 'flamme') R(g, s.x - 1, s.y - 1, 3, 3, '#ffe0ff'); else R(g, s.x - 1, s.y - 1, 2, 2, '#ffe88a'); };
 // Effets au sol, dessinés sous les personnages. p va de 1 (début) à 0 (fin).
 const SOL = {
-  d: (f, p) => { const im = PIX.person(PIX.HERO, 'hero', f.dir, f.fr), x = fin(f.x) - PIX.PX, y = fin(f.y) - PIX.PY + 1; g.globalAlpha = .75 * p; g.drawImage(PIX.white(im, 'ombre' + f.dir + f.fr + (p > .55), p > .55 ? '#8f7ff0' : '#5fd8e8'), x, y); g.globalAlpha = .4 * p; g.drawImage(im, x, y); g.globalAlpha = 1; },
+  d: (f, p) => { const im = PIX.person(PIX.HERO, PIX.HERO.cle, f.dir, f.fr), x = fin(f.x) - PIX.PX, y = fin(f.y) - PIX.PY + 1; g.globalAlpha = .75 * p; g.drawImage(PIX.white(im, 'ombre' + PIX.HERO.cle + f.dir + f.fr + (p > .55), p > .55 ? '#8f7ff0' : '#5fd8e8'), x, y); g.globalAlpha = .4 * p; g.drawImage(im, x, y); g.globalAlpha = 1; },
   onde: (f, p) => { const r = f.r * (1 - p ** 2); g.globalAlpha = p * .3; cercle(f.x, f.y, r | 0, '#ffd84a', true); g.globalAlpha = Math.min(1, p * 2); cercle(f.x, f.y, r, '#ffffff'); cercle(f.x, f.y, Math.max(0, r - 5), '#ffd84a'); g.globalAlpha = 1; },
   z: (f, p) => { g.globalAlpha = p * .85; g.strokeStyle = '#ffffff'; g.lineWidth = 1; const a = 34 * (1 - p), b = a + f.l * p; g.beginPath(); g.moveTo(f.x + f.dx * a, f.y + f.dy * a); g.lineTo(f.x + f.dx * b, f.y + f.dy * b); g.stroke(); g.globalAlpha = 1; },
   f: (f, p) => { const r = Math.round(f.r * (1.5 - p * .7)); g.globalAlpha = Math.min(1, p * 1.6) * .8; R(g, f.x - r + 1, f.y - r, r * 2 - 2, r * 2, '#f0e4cc'); R(g, f.x - r, f.y - r + 1, r * 2, r * 2 - 2, '#f0e4cc'); R(g, f.x - r + 1, f.y + r - 2, r * 2 - 2, 1, '#c8b090'); g.globalAlpha = 1; },
@@ -761,7 +764,10 @@ const dessine = () => { let cx = fin(cam.x), cy = fin(cam.y); if (secousse > 0) 
       if (f.meduse && f.etat === 'queue') { g.globalAlpha = .3; cercle(f.x, f.y - 2, 44, '#e5484d', true); g.globalAlpha = 1; cercle(f.x, f.y - 2, 44, '#e5484d'); } if (f.meduse && f.air > 0) cercle(f.x, f.y, 34, '#e5484d'); if (f.meduse && f.etat === 'appel') for (const c of run.G.coins) { g.globalAlpha = .5; cercle(c.x, c.y, 4 + (1 - f.wind / f.wind0) * 10 | 0, '#9aff6a', true); g.globalAlpha = 1; }
       if (f.boss) { if (f.etat === 'leve') { g.globalAlpha = .35; cercle(f.x, f.y, 40, '#e5484d', true); g.globalAlpha = 1; } if (f.etat === 'vise') { g.globalAlpha = .4; for (let i = 0; i < 12; i++) R(g, f.x + f.vx * i * 10 - 4, f.y + f.vy * i * 10 - 4, 8, 8, '#e5484d'); g.globalAlpha = 1; } }
       add(f.y, () => glisse(f, () => { f.boss ? dessineBoss(f) : dessineEnnemi(f); const h = f.meduse ? 70 : f.boss ? 50 : ENNEMIS[f.type].haut; if (f.filet > 0) PIX.prison(g, Math.round(f.x), Math.round(f.y), h * .5 | 0); if (f.fige > 0) PIX.fige(g, Math.round(f.x), Math.round(f.y), h, time); })); } }
-  if (scene !== 'title') add(H.rite > 0 ? H.y + 16 : H.y, () => glisse(H, () => { if (H.hp <= 0) { g.save(); g.translate(Math.round(H.x), Math.round(H.y)); g.rotate(-1.57); g.drawImage(PIX.person(PIX.HERO, 'hero', 'd', 0), -PIX.PX, -22); g.restore(); return; } if (H.inv > 0 && !(H.pierre > 0) && H.rite <= 0 && H.dash <= 0 && scene === 'donjon' && (time * 16 | 0) % 2) return; if (scene === 'donjon') { const p = 1 - clamp(H.cd / attente().attaque, 0, 1), socle = c => { g.fillStyle = c; for (const [j, w] of [[-4, 5], [-3, 8], [-2, 9], [-1, 10], [0, 10], [1, 9], [2, 8], [3, 5]]) g.fillRect(Math.round(H.x) - w, Math.round(H.y) + j - 1, w * 2, 1); }; if (p < 1) socle('#5a4a78'); g.save(); g.beginPath(); g.rect(Math.round(H.x) - 10, H.y - 6, 20 * p, 12); g.clip(); socle('#ffd84a'); g.restore(); } // le socle doré se remplit avec la recharge de l'attaque
+  // Le miroir : devant lui, le héros y voit son reflet, qui recule quand il s'éloigne.
+  if (scene === 'maison') add(MIROIR.y, () => { const { x, y } = MIROIR, m = PIX.miroir(), d = H.y - y, n = image(H); g.drawImage(m, x - 12, y - 36); if (d < 0 || d > 40 || Math.abs(H.x - x) > 22) return;
+    g.save(); g.beginPath(); g.rect(x - 7, y - 32, 14, 26); g.clip(); g.globalAlpha = .85; g.drawImage(PIX.person(PIX.HERO, PIX.HERO.cle, { u: 'd', d: 'u', l: 'l', r: 'r' }[H.dir], n < 0 ? 'r' + (n + 2) : (H.court ? 'c' : 'm') + n), Math.round(H.x) - PIX.PX, Math.round(y - 2 - d * .2) - PIX.PY); g.globalAlpha = .25; g.fillStyle = '#ffffff'; for (let i = 0; i < 12; i++) g.fillRect(x + 3 - i, y - 30 + i, 3, 1); g.restore(); });
+  if (scene !== 'title') add(H.rite > 0 ? H.y + 16 : H.y, () => glisse(H, () => { if (H.hp <= 0) { g.save(); g.translate(Math.round(H.x), Math.round(H.y)); g.rotate(-1.57); g.drawImage(PIX.person(PIX.HERO, PIX.HERO.cle, 'd', 0), -PIX.PX, -22); g.restore(); return; } if (H.inv > 0 && !(H.pierre > 0) && H.rite <= 0 && H.dash <= 0 && scene === 'donjon' && (time * 16 | 0) % 2) return; if (scene === 'donjon') { const p = 1 - clamp(H.cd / attente().attaque, 0, 1), socle = c => { g.fillStyle = c; for (const [j, w] of [[-4, 5], [-3, 8], [-2, 9], [-1, 10], [0, 10], [1, 9], [2, 8], [3, 5]]) g.fillRect(Math.round(H.x) - w, Math.round(H.y) + j - 1, w * 2, 1); }; if (p < 1) socle('#5a4a78'); g.save(); g.beginPath(); g.rect(Math.round(H.x) - 10, H.y - 6, 20 * p, 12); g.clip(); socle('#ffd84a'); g.restore(); } // le socle doré se remplit avec la recharge de l'attaque
     if (H.rite > 0) { const q = H.rite > RITE - TOUCHE_SOL ? 0 : 1; g.drawImage(PIX.rite(q, H.dir === 'l'), Math.round(H.x) - 20, Math.round(H.y) - 35 - (q ? 0 : 2)); return; } if (H.faux > 0) { const q = 1 - H.faux / H.fauxD, k = Math.sin(Math.min(1, q * 1.4) * 3.14) * 3, x = H.x, y = H.y; H.x += H.ax * k; H.y += H.ay * k; perso(PIX.HERO_FRAPPE, H, H.dir, '#ffe08a'); H.x = x; H.y = y; } else perso(PIX.HERO, H, H.dir, scene === 'donjon' ? '#ffe08a' : ''); }));
   if (H.faux > 0 && scene === 'donjon' && H.hp > 0) add(H.ay < -.3 ? H.y - .5 : H.y + 60, dessineFaux);
   L.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
@@ -802,7 +808,7 @@ const panelOpen = () => !$('panel').hidden; let apres = null;
 // Un panneau s'ouvre souvent sous le doigt encore posé sur le bouton A : le toucher doit commencer sur le panneau pour compter, sinon il choisirait à la place du joueur.
 let touche = false; $('panel').addEventListener('pointerdown', () => { touche = true; }, true);
 $('panel').addEventListener('click', e => { if (!touche && e.detail) { e.stopPropagation(); e.preventDefault(); } }, true); // detail vaut 0 au clavier
-const ouvrir = (titre, html, onClose) => { lacher(); touche = false; $('ph').textContent = titre; $('pb').innerHTML = html; $('panel').hidden = false; $('onglets').hidden = true; $('close').textContent = 'Fermer'; apres = onClose || null; $('pb').scrollTop = 0; $('close').focus({ preventScroll: true }); };
+const ouvrir = (titre, html, onClose) => { lacher(); touche = false; $('ph').textContent = titre; $('pb').innerHTML = html; $('panel').hidden = false; $('sheet').classList.remove('creation'); $('onglets').hidden = true; $('close').textContent = 'Fermer'; apres = onClose || null; $('pb').scrollTop = 0; $('close').focus({ preventScroll: true }); };
 const fermer = () => { if (!panelOpen()) return; $('panel').hidden = true; $('pb').innerHTML = ''; inp.tap = false; sauver(); const f = apres; apres = null; f && f(); };
 $('close').onclick = fermer; $('menu').onclick = () => { audio(); if (scene !== 'title' && fige <= 0) menuPause(); };
 const agir = f => { $('pb').onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) f(b.dataset.f, b.dataset.v, b); }; };
@@ -878,13 +884,27 @@ const vaOnglet = k => { onglet = k; SON.mot(); menuPause(); $('onglets').querySe
 $('onglets').onclick = e => { const b = e.target.closest('[data-o]'); if (b) vaOnglet(b.dataset.o); };
 $('onglets').addEventListener('keydown', e => { const p = { ArrowRight: 1, ArrowLeft: -1 }[e.code]; if (!p) return; const l = Object.keys(ONGLETS); e.preventDefault(); vaOnglet(l[(l.indexOf(onglet) + p + l.length) % l.length]); });
 const bilan = (ok, choix) => { if (scene !== 'donjon') return; const l = butin(), garde = ok || choix; if (garde) avant = null; else perdButin(); sauver(); lacher();
-const dur = enJeu(), dit = ok ? `Tu as retrouvé <b class="purse">le courage</b>, la première des 4 valeurs. ${run.mode === MODES.extreme ? 'Et en mode extrême : peu de rêveurs peuvent en dire autant.' : 'Un mode plus dur t\'attend, quand tu te sentiras prêt.'}`
+const dur = enJeu(), dit = ok ? `Tu as retrouvé <b class="purse">le courage</b>, la première des 4 valeurs. ${run.mode === MODES.extreme ? 'Et en mode extrême : peu de rêveurs peuvent en dire autant.' : `Un mode plus dur t'attend, quand tu te sentiras ${save.look?.genre === 'femme' ? 'prête' : 'prêt'}.`}`
     : choix ? 'Tu rentres avec tout ce que tu as trouvé : défunts, équipement et lueurs.' : run.mode.risque ? 'En mode extrême, tomber fait tout perdre : défunts, équipement et lueurs de ce rêve. Tu gardes ce que tu avais avant de dormir.' : l ? 'Ce que tu as trouvé dans ce rêve y est resté. Tu gardes tes lueurs, et tout ce que tu avais avant de dormir.' : 'Tu n\'avais rien trouvé à perdre. Tu gardes tes lueurs.';
   ouvrir(ok ? 'Le Minotaure est vaincu' : choix ? 'Tu ouvres les yeux' : 'Réveil en sursaut', `<p>${dit}</p><p>${run.tues} ennemi${run.tues > 1 ? 's' : ''} dissipé${run.tues > 1 ? 's' : ''}, ${!garde && dur ? `${run.lueurs} lueurs perdues.` : `${run.lueurs} lueurs gagnées. Verse-les à la salle de sport, toit bleu, pour monter de niveau.`}</p>` + (l ? `<h3>${garde ? 'Ton butin' : 'Perdu cette nuit'}</h3><div${garde ? '' : ' class="perdu"'}>${l}</div>` : '') + '<button class="go" data-f="x">Se lever</button>', () => { vaMaison(true); sauver(); });
   portraits(); agir(fermer); };
 
+// ---------------- création du héros ----------------
+// Style, coiffure et habits, choisis avant l'histoire. Une partie d'avant ce choix passe ici une seule fois et garde tout le reste.
+// miroir = ouvert depuis la chambre : on part du look actuel, et fermer sans valider ne change rien.
+const creation = (fin, miroir) => { const a = { ...(save.look || APPARENCE) }; let valide = !miroir; const dernier = { homme: Object.keys(COIFFURES.homme)[0], femme: Object.keys(COIFFURES.femme)[0], [a.genre]: a.coiffure };
+  const toile = (c, im) => { c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); };
+  const page = () => { const cases = (f, table) => `<div class="cases">${Object.entries(table).map(([k, q]) => `<button data-f="${f}" data-v="${k}" aria-pressed="${a[f] === k}"><canvas></canvas><span>${q.nom}</span></button>`).join('')}</div>`;
+    ouvrir(miroir ? 'Le miroir' : 'Qui es-tu ?', `<div class="apercu"><canvas width="64" height="64"></canvas><canvas width="32" height="36"></canvas></div><div class="choix"><h3>Style</h3><div class="duo">${Object.entries(GENRES).map(([k, n]) => `<button data-f="genre" data-v="${k}" aria-pressed="${a.genre === k}">${n}</button>`).join('')}</div><h3>Coiffure</h3>${cases('coiffure', COIFFURES[a.genre])}<h3>${miroir ? 'Habits' : 'Premiers habits'}</h3>${cases('tenue', TENUES)}<button class="go" data-f="ok">C'est moi</button></div>`, () => { if (valide) { save.look = { ...a }; PIX.habille(a); sauver(); } fin(); });
+    $('sheet').classList.add('creation'); $('sheet').classList.toggle('miroir', !!miroir); const d = PIX.apparence(a), [tete, corps] = $('pb').querySelectorAll('.apercu canvas'); toile(tete, PIX.portrait(d));
+    for (const b of $('pb').querySelectorAll('.cases button')) { const f = b.dataset.f, q = PIX.apparence({ ...a, [f]: b.dataset.v }); toile(b.firstChild, f === 'coiffure' ? PIX.portrait(q) : PIX.person({ ...q, arme: '' }, q.cle + 'V', 'd', 'r0')); }
+    const calme = matchMedia('(prefers-reduced-motion:reduce)').matches, m = corps.getContext('2d'); // il marche et se tourne, pour se montrer sous tous les angles
+    const marche = t => { if (!corps.isConnected) return; m.clearRect(0, 0, 32, 36); m.drawImage(PIX.person(d, d.cle, calme ? 'd' : 'drul'[(t / 1600 | 0) % 4], calme ? 'r0' : 'm' + (t / 95 | 0) % 8), 0, 0); requestAnimationFrame(marche); }; marche(0); };
+  page(); agir((f, v) => { if (f === 'ok') { valide = true; SON.ame(); return fermer(); } if (f === 'genre') { dernier[a.genre] = a.coiffure; a.genre = v; a.coiffure = dernier[v]; } else a[f] = v; SON.prend(); refaire(page); }); };
+
 // ---------------- démarrage ----------------
-const debut = () => { vaVillage(DEPART.x * TS + 8, DEPART.y * TS + 8); H.dir = 'u'; if (!save.intro) parler(INTRO.map(([w, t]) => [w, t, PIX.HERO]), () => { save.intro = true; sauver(); });
+const debut = () => { vaVillage(DEPART.x * TS + 8, DEPART.y * TS + 8); H.dir = 'u'; if (save.look) { PIX.habille(save.look); accueil(); } else creation(accueil); };
+const accueil = () => { if (!save.intro) parler(INTRO.map(([w, t]) => [w, t, PIX.HERO]), () => { save.intro = true; sauver(); });
   else if (nouvelles) { nouvelles = false; sauver(); parler([['', `Les invocations ont changé : ${DEFUNTS.length} nouveaux personnages, en 3 classes, Force, Vagabond et Magicien. Ta collection repart de zéro.`, PIX.HERO], ['', 'Ton niveau, tes points, tes lueurs et ton équipement n\'ont pas bougé. Va dormir : au début du rêve, une tombe te laissera choisir ta première classe.', PIX.HERO]]); }
   else if (converti && !(rendus && save.pts)) { converti = false; sauver(); parler([['', 'Ton équipement a changé : les armes et les armures ont maintenant 4 raretés, avec des bonus et des effets de combat.', PIX.HERO], ['', 'Tu gardes tout ce que tu avais trouvé. Va voir au garage ce que chaque pièce sait faire.', PIX.HERO]]); }
   else if (rendus && save.pts) { rendus = false; sauver(); parler([['', `Tes caractéristiques ont changé : Puissance, Vitalité, Esprit et Invocateur. Tes ${save.pts} points t'ont été rendus.`, PIX.HERO], ['', 'Répartis-les à la salle de sport, toit bleu, avant de dormir : c\'est l\'Invocateur qui décide de la taille de ton équipe.', PIX.HERO]]); } };

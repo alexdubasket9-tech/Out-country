@@ -9,7 +9,7 @@ Une personne en burn-out quitte la grande ville pour le village de son enfance. 
 Première version jouable :
 
 - le village, fait à la main, où vivent les défunts recrutés ;
-- le choix de l'apparence du héros, avant l'histoire : style homme ou femme, 4 coiffures pour chacun et 4 tenues (ville, futuriste, antique et médiéval, nécromancien). L'apparence ne change rien aux combats. Une partie commencée avant ce choix le propose une fois, sans rien perdre. Réglages : `COIFFURES`, `TENUES` et `APPARENCE`, dans `donnees.js` ;
+- le choix de l'apparence du héros, avant l'histoire : style homme ou femme, 4 coiffures pour chacun et 4 tenues (ville, futuriste, antique et médiéval, nécromancien). L'apparence ne change rien aux combats. Une partie commencée avant ce choix le propose une fois, sans rien perdre. On peut en changer quand on veut devant le miroir de la chambre. Réglages : `COIFFURES`, `TENUES` et `APPARENCE`, dans `donnees.js` ;
 - la maison du héros, avec le lit qui sert à choisir le donjon ;
 - un donjon généré au hasard, la Grèce antique : un grand territoire de 30 lieux espacés (acropoles en haut de grands escaliers, agora à portiques, port de pierre blanche, théâtre, stade, forge d'Héphaïstos, antre du Cyclope, jardin de Méduse, oliveraies...), séparés par des falaises percées de passages, avec la mer d'un côté ;
 - une quête tirée au hasard au lancement de chaque rêve, pour ouvrir la porte du Minotaure, caché dans les falaises (jamais les deux ensemble) :

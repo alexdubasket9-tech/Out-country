@@ -188,7 +188,7 @@ let lames = [], pieges = []; // les faux et les os lancés par l'équipement, le
 let boues = [], poses = []; // la boue du mercenaire, les pièges du poseur
 let allies = [], foes = [], shots = [], items = [], fx = [], objs = [], habitants = [];
 const cam = { x: 0, y: 0 };
-const solideVillage = c => 'THLBMS~'.includes(c), solideInt = c => '#lbp'.includes(c);
+const solideVillage = c => 'THLBMS~'.includes(c), solideInt = c => '#lbpm'.includes(c);
 const at = (tx, ty) => ty < 0 || tx < 0 || ty >= mh || tx >= mw ? null : map[ty][tx];
 const solide = (tx, ty) => { const c = at(tx, ty); if (c === null) return true; if (scene === 'donjon') return c !== 1; return scene === 'maison' ? solideInt(c) : solideVillage(c); };
 const libre = (x, y, hw) => { const h = Math.min(hw, 5); return !solide((x - hw) / TS | 0, (y - h) / TS | 0) && !solide((x + hw) / TS | 0, (y - h) / TS | 0) && !solide((x - hw) / TS | 0, (y + 2) / TS | 0) && !solide((x + hw) / TS | 0, (y + 2) / TS | 0); };
@@ -218,6 +218,7 @@ const objectif = () => { let t = ''; const n = Object.keys(save.defunts).length;
   if (scene === 'village' && !n) t = 'Rentre chez toi : toit rouge'; if (scene === 'maison' && !n) t = 'Approche du lit et appuie sur la main';
   if (scene === 'donjon' && !n) t = 'Approche de la tombe et appuie sur la main';
   but = t; };
+const MIROIR = { x: 25, y: 104 }; // le pied du miroir de la chambre, sur la lettre m d'INTERIEUR
 const proche = () => { // ce avec quoi le héros peut interagir ici
   let best = null, bd = 40; const test = (x, y, f, r = 24, mot = 'Lire', icone = 'main') => { const d = Math.hypot(H.x - x, H.y - 4 - y); if (d < Math.min(bd, r)) { bd = d; best = { x, y, f, mot, icone }; } };
   if (scene === 'village') {
@@ -227,7 +228,7 @@ const proche = () => { // ce avec quoi le héros peut interagir ici
       if (c === 'M') test(x * TS + 8, y * TS + 8, () => parler([['Boîte aux lettres', '312 mails non lus. Heureusement, ici, on ne reçoit que des lettres.']]));
       if (c === 'B') test(x * TS + 8, y * TS + 10, () => parler([['', 'Un banc, un lac. Rien à cocher sur aucune liste.']]), 20, 'Regarder'); }
   }
-  if (scene === 'maison') { test(48, 56, lit, 34, 'Dormir'); test(120, 62, () => parler([['Ordinateur', 'Éteint. Il est très bien comme ça.']]), 24, 'Regarder'); }
+  if (scene === 'maison') { test(48, 56, lit, 34, 'Dormir'); test(120, 62, () => parler([['Ordinateur', 'Éteint. Il est très bien comme ça.']]), 24, 'Regarder'); test(MIROIR.x, MIROIR.y - 12, () => creation(() => {}, true), 34, 'Se regarder'); }
   if (scene === 'donjon' && run.monde) { const e = run.echelle; if (e) test(e.x, e.y - 6, remonte, 30, 'Remonter'); return best; }
   if (scene === 'donjon' && run.meduse && !run.fini && !foes.some(f => !f.dort && !f.mort && dist(f, H) < 90)) { const M = run.meduse; for (const s of M.statues) if (M.vaincue === s.vue) test(s.x, s.y - 6, () => M.vaincue ? merci(s) : examine(s), 28, M.vaincue ? 'Parler' : 'Examiner', M.vaincue ? 'bulle' : 'main'); if (M.trou && !M.vaincue) test(M.trou.x, M.trou.y - 4, bord, 34, 'Sauter'); }
   if (scene === 'donjon') if (!foes.some(f => !f.dort && !f.mort && dist(f, H) < 70)) for (const o of objs) if (!o.fait) test(o.x, o.y - 6, () => ouvre(o), 24, o.k === 'stele' ? 'Réveiller' : 'Ouvrir');
@@ -763,6 +764,9 @@ const dessine = () => { let cx = fin(cam.x), cy = fin(cam.y); if (secousse > 0) 
       if (f.meduse && f.etat === 'queue') { g.globalAlpha = .3; cercle(f.x, f.y - 2, 44, '#e5484d', true); g.globalAlpha = 1; cercle(f.x, f.y - 2, 44, '#e5484d'); } if (f.meduse && f.air > 0) cercle(f.x, f.y, 34, '#e5484d'); if (f.meduse && f.etat === 'appel') for (const c of run.G.coins) { g.globalAlpha = .5; cercle(c.x, c.y, 4 + (1 - f.wind / f.wind0) * 10 | 0, '#9aff6a', true); g.globalAlpha = 1; }
       if (f.boss) { if (f.etat === 'leve') { g.globalAlpha = .35; cercle(f.x, f.y, 40, '#e5484d', true); g.globalAlpha = 1; } if (f.etat === 'vise') { g.globalAlpha = .4; for (let i = 0; i < 12; i++) R(g, f.x + f.vx * i * 10 - 4, f.y + f.vy * i * 10 - 4, 8, 8, '#e5484d'); g.globalAlpha = 1; } }
       add(f.y, () => glisse(f, () => { f.boss ? dessineBoss(f) : dessineEnnemi(f); const h = f.meduse ? 70 : f.boss ? 50 : ENNEMIS[f.type].haut; if (f.filet > 0) PIX.prison(g, Math.round(f.x), Math.round(f.y), h * .5 | 0); if (f.fige > 0) PIX.fige(g, Math.round(f.x), Math.round(f.y), h, time); })); } }
+  // Le miroir : devant lui, le héros y voit son reflet, qui recule quand il s'éloigne.
+  if (scene === 'maison') add(MIROIR.y, () => { const { x, y } = MIROIR, m = PIX.miroir(), d = H.y - y, n = image(H); g.drawImage(m, x - 12, y - 36); if (d < 0 || d > 40 || Math.abs(H.x - x) > 22) return;
+    g.save(); g.beginPath(); g.rect(x - 7, y - 32, 14, 26); g.clip(); g.globalAlpha = .85; g.drawImage(PIX.person(PIX.HERO, PIX.HERO.cle, { u: 'd', d: 'u', l: 'l', r: 'r' }[H.dir], n < 0 ? 'r' + (n + 2) : (H.court ? 'c' : 'm') + n), Math.round(H.x) - PIX.PX, Math.round(y - 2 - d * .2) - PIX.PY); g.globalAlpha = .25; g.fillStyle = '#ffffff'; for (let i = 0; i < 12; i++) g.fillRect(x + 3 - i, y - 30 + i, 3, 1); g.restore(); });
   if (scene !== 'title') add(H.rite > 0 ? H.y + 16 : H.y, () => glisse(H, () => { if (H.hp <= 0) { g.save(); g.translate(Math.round(H.x), Math.round(H.y)); g.rotate(-1.57); g.drawImage(PIX.person(PIX.HERO, PIX.HERO.cle, 'd', 0), -PIX.PX, -22); g.restore(); return; } if (H.inv > 0 && !(H.pierre > 0) && H.rite <= 0 && H.dash <= 0 && scene === 'donjon' && (time * 16 | 0) % 2) return; if (scene === 'donjon') { const p = 1 - clamp(H.cd / attente().attaque, 0, 1), socle = c => { g.fillStyle = c; for (const [j, w] of [[-4, 5], [-3, 8], [-2, 9], [-1, 10], [0, 10], [1, 9], [2, 8], [3, 5]]) g.fillRect(Math.round(H.x) - w, Math.round(H.y) + j - 1, w * 2, 1); }; if (p < 1) socle('#5a4a78'); g.save(); g.beginPath(); g.rect(Math.round(H.x) - 10, H.y - 6, 20 * p, 12); g.clip(); socle('#ffd84a'); g.restore(); } // le socle doré se remplit avec la recharge de l'attaque
     if (H.rite > 0) { const q = H.rite > RITE - TOUCHE_SOL ? 0 : 1; g.drawImage(PIX.rite(q, H.dir === 'l'), Math.round(H.x) - 20, Math.round(H.y) - 35 - (q ? 0 : 2)); return; } if (H.faux > 0) { const q = 1 - H.faux / H.fauxD, k = Math.sin(Math.min(1, q * 1.4) * 3.14) * 3, x = H.x, y = H.y; H.x += H.ax * k; H.y += H.ay * k; perso(PIX.HERO_FRAPPE, H, H.dir, '#ffe08a'); H.x = x; H.y = y; } else perso(PIX.HERO, H, H.dir, scene === 'donjon' ? '#ffe08a' : ''); }));
   if (H.faux > 0 && scene === 'donjon' && H.hp > 0) add(H.ay < -.3 ? H.y - .5 : H.y + 60, dessineFaux);
@@ -887,15 +891,16 @@ const dur = enJeu(), dit = ok ? `Tu as retrouvé <b class="purse">le courage</b>
 
 // ---------------- création du héros ----------------
 // Style, coiffure et habits, choisis avant l'histoire. Une partie d'avant ce choix passe ici une seule fois et garde tout le reste.
-const creation = fin => { const a = { ...APPARENCE }, dernier = { homme: Object.keys(COIFFURES.homme)[0], femme: Object.keys(COIFFURES.femme)[0] };
+// miroir = ouvert depuis la chambre : on part du look actuel, et fermer sans valider ne change rien.
+const creation = (fin, miroir) => { const a = { ...(save.look || APPARENCE) }; let valide = !miroir; const dernier = { homme: Object.keys(COIFFURES.homme)[0], femme: Object.keys(COIFFURES.femme)[0], [a.genre]: a.coiffure };
   const toile = (c, im) => { c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); };
   const page = () => { const cases = (f, table) => `<div class="cases">${Object.entries(table).map(([k, q]) => `<button data-f="${f}" data-v="${k}" aria-pressed="${a[f] === k}"><canvas></canvas><span>${q.nom}</span></button>`).join('')}</div>`;
-    ouvrir('Qui es-tu ?', `<div class="apercu"><canvas width="64" height="64"></canvas><canvas width="32" height="36"></canvas></div><div class="choix"><h3>Style</h3><div class="duo">${Object.entries(GENRES).map(([k, n]) => `<button data-f="genre" data-v="${k}" aria-pressed="${a.genre === k}">${n}</button>`).join('')}</div><h3>Coiffure</h3>${cases('coiffure', COIFFURES[a.genre])}<h3>Premiers habits</h3>${cases('tenue', TENUES)}<button class="go" data-f="ok">C'est moi</button></div>`, () => { save.look = { ...a }; PIX.habille(a); sauver(); fin(); });
-    $('sheet').classList.add('creation'); const d = PIX.apparence(a), [tete, corps] = $('pb').querySelectorAll('.apercu canvas'); toile(tete, PIX.portrait(d));
+    ouvrir(miroir ? 'Le miroir' : 'Qui es-tu ?', `<div class="apercu"><canvas width="64" height="64"></canvas><canvas width="32" height="36"></canvas></div><div class="choix"><h3>Style</h3><div class="duo">${Object.entries(GENRES).map(([k, n]) => `<button data-f="genre" data-v="${k}" aria-pressed="${a.genre === k}">${n}</button>`).join('')}</div><h3>Coiffure</h3>${cases('coiffure', COIFFURES[a.genre])}<h3>${miroir ? 'Habits' : 'Premiers habits'}</h3>${cases('tenue', TENUES)}<button class="go" data-f="ok">C'est moi</button></div>`, () => { if (valide) { save.look = { ...a }; PIX.habille(a); sauver(); } fin(); });
+    $('sheet').classList.add('creation'); $('sheet').classList.toggle('miroir', !!miroir); const d = PIX.apparence(a), [tete, corps] = $('pb').querySelectorAll('.apercu canvas'); toile(tete, PIX.portrait(d));
     for (const b of $('pb').querySelectorAll('.cases button')) { const f = b.dataset.f, q = PIX.apparence({ ...a, [f]: b.dataset.v }); toile(b.firstChild, f === 'coiffure' ? PIX.portrait(q) : PIX.person({ ...q, arme: '' }, q.cle + 'V', 'd', 'r0')); }
     const calme = matchMedia('(prefers-reduced-motion:reduce)').matches, m = corps.getContext('2d'); // il marche et se tourne, pour se montrer sous tous les angles
     const marche = t => { if (!corps.isConnected) return; m.clearRect(0, 0, 32, 36); m.drawImage(PIX.person(d, d.cle, calme ? 'd' : 'drul'[(t / 1600 | 0) % 4], calme ? 'r0' : 'm' + (t / 95 | 0) % 8), 0, 0); requestAnimationFrame(marche); }; marche(0); };
-  page(); agir((f, v) => { if (f === 'ok') { SON.ame(); return fermer(); } if (f === 'genre') { dernier[a.genre] = a.coiffure; a.genre = v; a.coiffure = dernier[v]; } else a[f] = v; SON.prend(); refaire(page); }); };
+  page(); agir((f, v) => { if (f === 'ok') { valide = true; SON.ame(); return fermer(); } if (f === 'genre') { dernier[a.genre] = a.coiffure; a.genre = v; a.coiffure = dernier[v]; } else a[f] = v; SON.prend(); refaire(page); }); };
 
 // ---------------- démarrage ----------------
 const debut = () => { vaVillage(DEPART.x * TS + 8, DEPART.y * TS + 8); H.dir = 'u'; if (save.look) { PIX.habille(save.look); accueil(); } else creation(accueil); };

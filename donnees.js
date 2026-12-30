@@ -313,6 +313,31 @@ const INTERIEUR = [
   '####DD####',
 ];
 
+// ---------- l'apparence du héros, choisie en début de partie ----------
+// Elle ne change rien aux combats. h = couleur des cheveux ; p.c = couleur principale de la tenue, p.d = seconde couleur (jambes, bordures).
+const GENRES = { homme: 'Homme', femme: 'Femme' };
+const COIFFURES = {
+  homme: {
+    court:   { nom: 'Court', coif: 'court', h: '#6b4430' },
+    pics:    { nom: 'En pics', coif: 'pics', h: '#e8b640' },
+    boucles: { nom: 'Bouclé', coif: 'boucles', h: '#3a2c3c' },
+    milong:  { nom: 'Mi-long', coif: 'milong', h: '#b0562c' },
+  },
+  femme: {
+    long:    { nom: 'Long', coif: 'long', h: '#6b4430' },
+    queue:   { nom: 'Queue de cheval', coif: 'queue', h: '#e8b640' },
+    carre:   { nom: 'Carré', coif: 'carre', h: '#3a2c3c' },
+    chignon: { nom: 'Chignon', coif: 'chignon', h: '#b0562c' },
+  },
+};
+const TENUES = {
+  ville:   { nom: 'Ville', p: { c: '#d8424c', d: '#3f5c9c' }, look: { habit: 'ville', pull: '#f4f0ff', bottes: '#e8e4f0' } },
+  futur:   { nom: 'Futuriste', p: { c: '#dfe6f6', d: '#2c3a78' }, look: { habit: 'futur', neon: '#2ff0e0', bottes: '#3a4a94' } },
+  antique: { nom: 'Antique et médiéval', p: { c: '#f2e6c8', d: '#7a5236' }, look: { habit: 'antique', cape: '#2f8a5c', bord: '#c23a3a', bottes: '#5a3826' } },
+  necro:   { nom: 'Nécro\u00ADmancien', p: { c: '#5638b0', d: '#ff5c96' }, look: { habit: 'robe', echarpe: true, capuchon: true } },
+};
+const APPARENCE = { genre: 'homme', coiffure: 'court', tenue: 'necro' }; // proposée au départ
+
 const INTRO = [
   ['', 'La grande ville, les mails de minuit, le café froid. Et un matin, plus de batterie.'],
   ['', 'Alors tu as pris le bus jusqu\'au village de ton enfance.'],

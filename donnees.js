@@ -177,6 +177,18 @@ const OBJETS = {
   lance:    { nom: 'Lance fendue', type: 'arme', rarete: 'rare', avant: { s: ['portee'], m: ['droite'], n: 1 } },
   sceptre:  { nom: 'Sceptre d\'Hadès', type: 'arme', rarete: 'epique', avant: { s: ['reveil'], m: ['cercle', 'pluie'], n: 1 } },
   cronos:   { nom: 'Faux de Cronos', type: 'arme', rarete: 'legendaire' },
+  femur:    { nom: 'Fémur de géant', type: 'arme', rarete: 'commun' },
+  pelle:    { nom: 'Pelle de fossoyeur', type: 'arme', rarete: 'commun' },
+  cierge:   { nom: 'Cierge de veillée', type: 'arme', rarete: 'commun' },
+  baguette: { nom: 'Baguette de sureau', type: 'arme', rarete: 'commun' },
+  balai:    { nom: 'Balai de sorcière', type: 'arme', rarete: 'commun' },
+  lanterne: { nom: 'Lanterne des égarés', type: 'arme', rarete: 'rare' },
+  braise:   { nom: 'Bâton de braise', type: 'arme', rarete: 'rare' },
+  passeur:  { nom: 'Faux du passeur', type: 'arme', rarete: 'rare' },
+  corbeau:  { nom: 'Crosse au corbeau', type: 'arme', rarete: 'rare' },
+  lune:     { nom: 'Sceptre de Séléné', type: 'arme', rarete: 'epique' },
+  styx:     { nom: 'Faux du Styx', type: 'arme', rarete: 'epique' },
+  hecate:   { nom: 'Bâton d\'Hécate', type: 'arme', rarete: 'legendaire' },
   pyjama:   { nom: 'Pyjama rayé', type: 'armure', rarete: 'commun', depart: 'Aucune défense, confort maximal.' },
   toge:     { nom: 'Toge épaisse', type: 'armure', rarete: 'commun', avant: { s: ['vie'], m: [], n: 0 } },
   cuirasse: { nom: 'Cuirasse de bronze', type: 'armure', rarete: 'rare', avant: { s: ['vie'], m: ['onde'], n: 0 } },
@@ -308,10 +320,35 @@ const INTERIEUR = [
   '#ll....bb#',
   '#ll.tt...#',
   '#...tt..p#',
-  '#........#',
+  '#m.......#',
   '#........#',
   '####DD####',
 ];
+
+// ---------- l'apparence du héros, choisie en début de partie ----------
+// Elle ne change rien aux combats. h = couleur des cheveux ; p.c = couleur principale de la tenue, p.d = seconde couleur (jambes, bordures).
+const GENRES = { homme: 'Homme', femme: 'Femme' };
+const COIFFURES = {
+  homme: {
+    court:   { nom: 'Court', coif: 'court', h: '#6b4430' },
+    pics:    { nom: 'En pics', coif: 'pics', h: '#e8b640' },
+    boucles: { nom: 'Bouclé', coif: 'boucles', h: '#3a2c3c' },
+    milong:  { nom: 'Mi-long', coif: 'milong', h: '#b0562c' },
+  },
+  femme: {
+    long:    { nom: 'Long', coif: 'long', h: '#6b4430' },
+    queue:   { nom: 'Queue de cheval', coif: 'queue', h: '#e8b640' },
+    carre:   { nom: 'Carré', coif: 'carre', h: '#3a2c3c' },
+    chignon: { nom: 'Chignon', coif: 'chignon', h: '#b0562c' },
+  },
+};
+const TENUES = {
+  ville:   { nom: 'Ville', p: { c: '#d8424c', d: '#3f5c9c' }, look: { habit: 'ville', pull: '#f4f0ff', bottes: '#e8e4f0' } },
+  futur:   { nom: 'Futuriste', p: { c: '#dfe6f6', d: '#2c3a78' }, look: { habit: 'futur', neon: '#2ff0e0', bottes: '#3a4a94' } },
+  antique: { nom: 'Antique et médiéval', p: { c: '#f2e6c8', d: '#7a5236' }, look: { habit: 'antique', cape: '#2f8a5c', bord: '#c23a3a', bottes: '#5a3826' } },
+  necro:   { nom: 'Nécro\u00ADmancien', p: { c: '#5638b0', d: '#ff5c96' }, look: { habit: 'robe', echarpe: true, capuchon: true } },
+};
+const APPARENCE = { genre: 'homme', coiffure: 'court', tenue: 'necro' }; // proposée au départ
 
 const INTRO = [
   ['', 'La grande ville, les mails de minuit, le café froid. Et un matin, plus de batterie.'],

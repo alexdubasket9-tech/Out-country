@@ -211,9 +211,9 @@ const EFFETS = {
 const MODES = {
   normal:    { nom: 'Normal',    c: '#7dffa0', dit: 'Le rêve tel que tu le connais.', ennemis: [1, 25], conseil: 'niveau 1 à 25', nombre: 0, vie: 1, degats: .65, bossVie: 1, bossDegats: .57, lueurs: 1,
     coffre: { commun: 50, rare: 30, epique: 15, legendaire: 5 }, boss: { commun: 0, rare: 55, epique: 33, legendaire: 12 }, defunts: { commun: 62, rare: 26, epique: 10, legendaire: 2 } },
-  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', ennemis: [26, 26], conseil: 'à partir du niveau 25, bien équipé', meduse: .2, nombre: .25, vie: 1.05, degats: .7, bossVie: 1, bossDegats: .54, lueurs: 1.4,
+  difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', ennemis: [26, 26], conseil: 'à partir du niveau 25, bien équipé', meduse: true, nombre: .25, vie: 1.05, degats: .7, bossVie: 1, bossDegats: .54, lueurs: 1.4,
     coffre: { commun: 35, rare: 35, epique: 21, legendaire: 9 }, boss: { commun: 0, rare: 42, epique: 38, legendaire: 20 }, defunts: { commun: 46, rare: 33, epique: 16, legendaire: 5 } },
-  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', ennemis: [58, 58], conseil: 'à partir du niveau 50, avec de l\'équipement légendaire', meduse: .2, risque: true, nombre: .5, vie: 1.3, degats: .96, bossVie: 1.62, bossDegats: 1.11, lueurs: 1.7, failles: true,
+  extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', ennemis: [58, 58], conseil: 'à partir du niveau 50, avec de l\'équipement légendaire', meduse: true, risque: true, nombre: .5, vie: 1.3, degats: .96, bossVie: 1.62, bossDegats: 1.11, lueurs: 1.7, failles: true,
     coffre: { commun: 20, rare: 36, epique: 29, legendaire: 15 }, boss: { commun: 0, rare: 28, epique: 42, legendaire: 30 }, defunts: { commun: 32, rare: 36, epique: 23, legendaire: 9 } },
 };
 // Ce que chaque niveau ajoute aux ennemis et au Minotaure (.32 = +32 % de la valeur de départ par niveau).
@@ -250,11 +250,11 @@ const ENNEMIS = {
   // Le gardien des Enfers : un seul par donjon, dans une salle éloignée.
   cerbere:  { nom: 'Cerbère', vie: 110, deg: 8, vit: 40, portee: 34, cad: 1.9, prep: .45, att: 'morsure', bond: true, feu: true, gros: true, haut: 40, eclats: ['#4a3a5e', '#e5484d', '#ffd84a'] },
 };
-const BOSS = { nom: 'Le Minotaure', vie: 800, deg: 16, vit: 30 };
-// Méduse, le boss secret. Sa quête apparaît au hasard : la chance est dans MODES (meduse), jamais en normal.
-// statues = nombre à examiner avant que la dernière n'apparaisse. pierre = secondes changé en pierre, peau = part des dégâts reçus pendant ce temps.
-// recharge = secondes entre deux usages de chaque pouvoir. serpents = nombre par coin de la grotte. rochers = nombre par saut, degatsRocher = force d'un rocher par rapport à un coup normal.
-const MEDUSE = { nom: 'Méduse', vie: 800, deg: 17, vit: 30, statues: 4, pierre: 6, peau: .5, recharge: { rayon: 10, serpents: 17, saut: 12 }, serpents: 1, rochers: 9, degatsRocher: 2 };
+const BOSS = { nom: 'Le Minotaure', vie: 800, deg: 16, vit: 30, defunts: ['rare', 'epique', 'legendaire'] };
+// Méduse, le boss secret. Sa quête est cachée dans chaque rêve des modes qui ont meduse: true (MODES), jamais en normal.
+// statues = nombre à examiner, la première ouvre la quête et la dernière ouvre le trou (SECRETS, dans monde-grec.js, doit suivre). pierre = secondes changé en pierre, peau = part des dégâts reçus pendant ce temps.
+// recharge = secondes entre deux usages de chaque pouvoir. serpents = nombre par coin de la grotte. rochers = nombre par saut, degatsRocher = force d'un rocher par rapport à un coup normal. defunts = raretés possibles de l'invocation gagnée.
+const MEDUSE = { nom: 'Méduse', vie: 800, deg: 17, vit: 30, statues: 3, pierre: 6, peau: .5, recharge: { rayon: 10, serpents: 17, saut: 12 }, serpents: 1, rochers: 9, degatsRocher: 2, defunts: ['epique', 'legendaire'] };
 
 // ------------------------------------------------------------
 // LE VILLAGE, dessiné à la main. Une lettre = une case.

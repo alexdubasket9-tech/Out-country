@@ -6,7 +6,7 @@
 // ============================================================
 const GRECE = (() => {
 const { cache, mk, R, forge, rampe, mele, coul, h2, doux, boucle, peindre, N, ombreSol } = PIX;
-const SECRETS = 5;
+const SECRETS = 3;
 const { DEC, image, trireme, voilier, temple, portail, muret, BETES, bete, GENS } = OBJETS_GRECS;
 const TS = 16, o = { trait: 1 }, B = { trait: 1, brille: 1 }, OR = '#f2b93a';
 const NX = 5, NY = 6, RL = 30, RH = 26, GAUCHE = 5, HAUT = 7, LG = GAUCHE + NX * RL + 18, HT = HAUT + NY * RH + 10; // régions et marges, en cases
@@ -162,7 +162,7 @@ const essai = r => {
   // Des patrouilles, à l'écart du camp : l'exploration réserve des rencontres.
   const patrouilles = []; for (const q of cells) if (q.reg && q.L.foes && q.d > 0) for (let e = 0; e < 14; e++) { const x = X(ox(q.reg) + ri(2, RL - 9), 6), y = oy(q.reg) + ri(3, RH - 9); if (Math.abs(x + 3 - q.cx) < 11 && Math.abs(y + 3 - q.cy) < 10) continue; let n = 0; for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) n += m[y + j]?.[x + i] === 1; if (n > 32 && m[y + 3][x + 3] === 1) { patrouilles.push({ x, y, w: 6, h: 6, cx: x + 3, cy: y + 3, d: q.d }); break; } }
   for (let i = 0; i < 7; i++) decor.push({ k: 'voilier', eau: 1, c: ['#3f86c8', '#d8485a', '#f2a03a'][i % 3], px: X(LG - ri(3, 6)) * TS, py: (12 + i * 22 + ri(0, 12)) * TS, f: r() * 6 });
-  // Cinq recoins de plus, du plus proche au plus lointain, pour les statues de la quête de Méduse.
+  // Trois recoins de plus, du plus proche au plus lointain, pour les statues de la quête de Méduse.
   const secrets = []; for (const t of tresors) genants.push([t.x / TS, t.y / TS]); for (let i = 0; i < SECRETS; i++) { const tranche = lieux.slice(i * lieux.length / SECRETS | 0, (i + 1) * lieux.length / SECRETS | 0).filter(q => !tresors.some(t => t.q === q)).map(q => [Math.min(60, ...secrets.map(t => Math.hypot(t.q.cx - q.cx, t.q.cy - q.cy))) + r() * 25, q]).sort((a, b) => b[0] - a[0]);
     for (const [, q] of tranche) { const c = cachette(q); if (c) { secrets.push({ x: c[0] * TS + 8, y: c[1] * TS + 11, q }); genants.push(c); break; } } }
   const rive = new Float32Array(h * TS); for (let y = 0; y < rive.length; y++) rive[y] = cote(y / TS) * TS + (doux(y, 3, 11, 210) - .5) * 7; // bord de l'eau, au pixel, compté mer à droite

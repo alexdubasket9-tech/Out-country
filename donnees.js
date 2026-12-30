@@ -157,13 +157,18 @@ const ZOMBIE = { id: 'zombie', mini: true, por: 13, cad: POUVOIRS.zombies.cad, m
 // ÉQUIPEMENT : une arme et une armure. Chaque objet trouvé tire ses bonus et ses effets au hasard.
 // ------------------------------------------------------------
 // bonus = nombre de bonus de statistiques, effets = nombre d'effets d'attaque ou de défense,
-// recycle = lueurs rendues au garage.
+// vente = prix de vente au garage, en lueurs.
 const RARETES_OBJET = {
-  commun:     { nom: 'Commun',     c: '#c9c4d8', bonus: 1, effets: 0, recycle: 8 },
-  rare:       { nom: 'Rare',       c: '#4db0f5', bonus: 1, effets: 1, recycle: 20 },
-  epique:     { nom: 'Épique',     c: '#d58af2', bonus: 1, effets: 2, recycle: 45 },
-  legendaire: { nom: 'Légendaire', c: '#ffa53c', bonus: 2, effets: 3, recycle: 100 },
+  commun:     { nom: 'Commun',     c: '#c9c4d8', bonus: 1, effets: 0, vente: 8 },
+  rare:       { nom: 'Rare',       c: '#4db0f5', bonus: 1, effets: 1, vente: 20 },
+  epique:     { nom: 'Épique',     c: '#d58af2', bonus: 1, effets: 2, vente: 45 },
+  legendaire: { nom: 'Légendaire', c: '#ffa53c', bonus: 2, effets: 3, vente: 100 },
 };
+// Améliorer une pièce : chances de réussite en %, du passage à +1 (première case) au passage à +10 (dernière case). Le nombre de cases fixe le niveau maximum.
+// Un raté coûte les lueurs mais n'abîme jamais la pièce. À partir de CHUTE, il fait aussi redescendre la pièce d'un niveau.
+const REUSSITE = [100, 100, 100, 100, 90, 80, 70, 60, 50, 40];
+const CHUTE = 9; // niveau visé à partir duquel un raté fait perdre 1 niveau
+const PRIX_AMELIORATION = [30, 60, 100, 160, 260, 420, 700, 1400, 2500, 4500]; // lueurs pour passer à +1, +2… +10 : de plus en plus cher, +8, +9 et +10 sont l'objectif de fin de jeu
 // Les pièces. depart = équipement de départ, sans bonus et jamais dans un coffre.
 // avant = ce que devient une pièce trouvée avant les raretés : bonus, effets, améliorations offertes pour ne rien perdre.
 const OBJETS = {
@@ -210,12 +215,15 @@ const EFFETS = {
 // lueurs = lueurs données par les ennemis et le Minotaure, coffre et boss = chances de rareté des objets, defunts = chances de rareté des invocations, en %.
 const MODES = {
   normal:    { nom: 'Normal',    c: '#7dffa0', dit: 'Le rêve tel que tu le connais.', ennemis: [1, 25], conseil: 'niveau 1 à 25', nombre: 0, vie: 1, degats: .65, bossVie: 1, bossDegats: .57, lueurs: 1,
-    coffre: { commun: 50, rare: 30, epique: 15, legendaire: 5 }, boss: { commun: 0, rare: 55, epique: 33, legendaire: 12 }, defunts: { commun: 62, rare: 26, epique: 10, legendaire: 2 } },
+    coffre: { commun: 25, rare: 40, epique: 25, legendaire: 10 }, boss: { commun: 0, rare: 55, epique: 33, legendaire: 12 }, defunts: { commun: 40, rare: 36, epique: 18, legendaire: 6 } },
   difficile: { nom: 'Difficile', c: '#ff9a3c', dit: 'Ennemis plus nombreux et plus forts, meilleur butin.', ennemis: [26, 26], conseil: 'à partir du niveau 25, bien équipé', meduse: true, nombre: .25, vie: 1.05, degats: .7, bossVie: 1, bossDegats: .54, lueurs: 1.4,
-    coffre: { commun: 35, rare: 35, epique: 21, legendaire: 9 }, boss: { commun: 0, rare: 42, epique: 38, legendaire: 20 }, defunts: { commun: 46, rare: 33, epique: 16, legendaire: 5 } },
+    coffre: { commun: 15, rare: 38, epique: 31, legendaire: 16 }, boss: { commun: 0, rare: 42, epique: 38, legendaire: 20 }, defunts: { commun: 28, rare: 38, epique: 24, legendaire: 10 } },
   extreme:   { nom: 'Extrême',   c: '#ff5a6e', dit: 'Des failles s\'ouvrent n\'importe où et déversent des ennemis. Le plus beau butin.', ennemis: [58, 58], conseil: 'à partir du niveau 50, avec de l\'équipement légendaire', meduse: true, risque: true, nombre: .5, vie: 1.3, degats: .96, bossVie: 1.62, bossDegats: 1.11, lueurs: 1.7, failles: true,
-    coffre: { commun: 20, rare: 36, epique: 29, legendaire: 15 }, boss: { commun: 0, rare: 28, epique: 42, legendaire: 30 }, defunts: { commun: 32, rare: 36, epique: 23, legendaire: 9 } },
+    coffre: { commun: 5, rare: 33, epique: 38, legendaire: 24 }, boss: { commun: 0, rare: 28, epique: 42, legendaire: 30 }, defunts: { commun: 15, rare: 37, epique: 32, legendaire: 16 } },
 };
+// Le butin des ennemis de base, le même dans tous les modes. Le beau butin est dans les coffres, les tombes et chez les boss : explorer doit payer plus que tuer en boucle.
+// objet et ame = chance par ennemi battu de lâcher une arme ou une armure, ou une invocation. raretes = chances de rareté de l'objet, en %. defunts = raretés d'invocation permises.
+const BUTIN_ENNEMI = { objet: .025, ame: .02, raretes: { commun: 90, rare: 10, epique: 0, legendaire: 0 }, defunts: ['commun'] };
 // Ce que chaque niveau ajoute aux ennemis et au Minotaure (.32 = +32 % de la valeur de départ par niveau).
 // bossVie2 : le Minotaure gagne de plus en plus de vie par niveau, pour rester abordable au début.
 const PAR_NIVEAU = { vie: .32, degatsDebut: .75, degats: .18, bossVie: .5, bossVie2: .005, bossDebut: 1.2, bossDegats: .15 };

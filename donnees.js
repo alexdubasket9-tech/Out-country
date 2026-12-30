@@ -347,7 +347,27 @@ const TENUES = {
   futur:   { nom: 'Futuriste', p: { c: '#dfe6f6', d: '#2c3a78' }, look: { habit: 'futur', neon: '#2ff0e0', bottes: '#3a4a94' } },
   antique: { nom: 'Antique et médiéval', p: { c: '#f2e6c8', d: '#7a5236' }, look: { habit: 'antique', cape: '#2f8a5c', bord: '#c23a3a', bottes: '#5a3826' } },
   necro:   { nom: 'Nécro\u00ADmancien', p: { c: '#5638b0', d: '#ff5c96' }, look: { habit: 'robe', echarpe: true, capuchon: true } },
+  // Les tenues à trouver dans les rêves (celles qui ont une rareté), puis à porter au miroir. ref = le jeu auquel elles font un clin d'oeil. Dessins dans tenues-heros.js.
+  bois:       { nom: 'Tunique des bois', rarete: 'commun', ref: 'Zelda', p: { c: '#5f8a3a', d: '#6a4a30' }, look: { habit: 'modele', modele: 'bois', manche: '#8a5a34', bottes: '#8a5230' } },
+  temps:      { nom: 'Tunique du temps', rarete: 'rare', ref: 'Zelda', p: { c: '#2f4a8c', d: '#e8e0f0' }, look: { habit: 'modele', modele: 'temps', chapeautee: true, manche: '#f2ecdc', bottes: '#7a4a2a' } },
+  plaines:    { nom: 'Tunique des plaines', rarete: 'rare', ref: 'Zelda', p: { c: '#3a9ad8', d: '#c8b088' }, look: { habit: 'modele', modele: 'plaines', manche: '#c8b088', bottes: '#7a4a2a' } },
+  ciel:       { nom: 'Habit des îles du ciel', rarete: 'legendaire', ref: 'Zelda', p: { c: '#3f7f76', d: '#8a6a48' }, look: { habit: 'modele', modele: 'ciel', manche: '#f7cda6', necrose: '#2fa08c', lueur: '#9affd8', bottes: '#6a4a30' } },
+  androide:   { nom: 'Noir d\'androïde', rarete: 'legendaire', ref: 'NieR', p: { c: '#24242e', d: '#1c1c26' }, look: { habit: 'modele', modele: 'androide', bottes: '#15151d' } },
+  frere:      { nom: 'Habit du grand frère', rarete: 'commun', ref: 'NieR', p: { c: '#4a4a58', d: '#5a4a40' }, look: { habit: 'modele', modele: 'frere', manche: '#f7cda6', bottes: '#3a2c28' } },
+  pacte:      { nom: 'Cape du pacte', rarete: 'epique', ref: 'Drakengard', p: { c: '#3a3442', d: '#4a3a34' }, look: { habit: 'modele', modele: 'pacte', cape: '#8a1a24', bottes: '#2a2024' } },
+  fleur:      { nom: 'Blanc à la fleur', rarete: 'epique', ref: 'Drakengard', p: { c: '#f4f0f4', d: '#e4d8d8' }, look: { habit: 'modele', modele: 'fleur', bottes: '#c8bcc8' } },
+  prince:     { nom: 'Cape du prince', rarete: 'rare', ref: 'Fire Emblem', p: { c: '#3a5fc0', d: '#e8ecf8' }, look: { habit: 'modele', modele: 'prince', cape: '#2a48a8', bottes: '#5a78c8' } },
+  capitaine:  { nom: 'Cape du capitaine', rarete: 'commun', ref: 'Fire Emblem', p: { c: '#3a4a7a', d: '#8a7a5a' }, look: { habit: 'modele', modele: 'capitaine', cape: '#b8342c', bottes: '#6a4a30' } },
+  stratege:   { nom: 'Manteau du stratège', rarete: 'epique', ref: 'Fire Emblem', p: { c: '#3f2d5a', d: '#d0c4b0' }, look: { habit: 'modele', modele: 'stratege', capuchon: true, bottes: '#5a4034' } },
+  os:         { nom: 'Prêtre des os', rarete: 'rare', ref: 'Diablo', p: { c: '#34343a', d: '#3a3430' }, look: { habit: 'modele', modele: 'os', cape: '#3f5244', bottes: '#2a2422' } },
+  traqueur:   { nom: 'Traqueur de démons', rarete: 'epique', ref: 'Diablo', p: { h: '#3f2f4c', c: '#3a2c44', d: '#2a2230' }, look: { habit: 'modele', modele: 'traqueur', tete: 'capuche', yeux: '#ff7a3c', lueur: '#ffb070', cape: '#8a1c2c', bottes: '#241a2a' } },
+  ange:       { nom: 'Ange de justice', rarete: 'legendaire', ref: 'Diablo', p: { h: '#f0ead8', c: '#f0ead8', d: '#d8a848' }, look: { habit: 'robe', modele: 'ange', tete: 'capuche', bottes: '#c8a050' } },
+  dragon:     { nom: 'Cri du dragon', rarete: 'rare', ref: 'Skyrim', p: { c: '#6a6a72', d: '#5a4634' }, look: { habit: 'modele', modele: 'dragon', chapeautee: true, manche: '#f7cda6', bottes: '#8a6a4c' } },
+  ombre:      { nom: 'Main de l\'ombre', rarete: 'epique', ref: 'Skyrim', p: { h: '#33222a', c: '#33222a', d: '#3f2830' }, look: { habit: 'modele', modele: 'ombre', tete: 'capuche', bottes: '#241418' } },
+  neiges:     { nom: 'Mage des neiges', rarete: 'commun', ref: 'Skyrim', p: { c: '#5a80a8', d: '#d8c49a' }, look: { habit: 'robe', modele: 'neiges', bottes: '#6a4a34' } },
 };
+// Chances de trouver une tenue : par coffre ouvert, par ennemi battu, et en battant le Minotaure ou Méduse. raretes = poids de chaque rareté. Jamais de doublon.
+const BUTIN_TENUE = { coffre: .12, ennemi: .003, boss: .25, raretes: { commun: 45, rare: 32, epique: 17, legendaire: 6 } };
 const APPARENCE = { genre: 'homme', coiffure: 'court', tenue: 'necro' }; // proposée au départ
 
 const INTRO = [

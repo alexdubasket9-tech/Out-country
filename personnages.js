@@ -6,7 +6,8 @@
 {
 const { forge, cache, mk, R, white, mele, rampe } = PIX;
 // Le héros prend l'apparence choisie en début de partie (COIFFURES et TENUES, dans donnees.js). a = { genre, coiffure, tenue }.
-const apparence = a => { const q = COIFFURES[a.genre][a.coiffure], t = TENUES[a.tenue]; return { cle: ['hero', a.genre, a.coiffure, a.tenue].join('-'), p: { s: '#f7cda6', h: q.h, ...t.p }, look: { ...t.look, coif: q.coif, femme: a.genre === 'femme' } }; };
+// Sous une capuche, les cheveux ne dépassent plus ; sous un bonnet ou un casque (chapeautee), les pics et le chignon s'aplatissent.
+const apparence = a => { const q = COIFFURES[a.genre][a.coiffure], t = TENUES[a.tenue], cap = t.look.tete === 'capuche'; return { cle: ['hero', a.genre, a.coiffure, a.tenue].join('-'), p: { s: '#f7cda6', h: q.h, ...(cap ? { m: q.h } : {}), ...t.p }, look: { ...t.look, coif: cap ? '' : t.look.chapeautee && ['pics', 'chignon'].includes(q.coif) ? 'court' : q.coif, femme: a.genre === 'femme' } }; };
 const HERO = {}, HERO_FRAPPE = {};
 // Le héros tient l'arme qu'il porte (id dans OBJETS, dessins dans armes-heros.js). Pendant une attaque, elle quitte sa main : le grand dessin prend le relais.
 const habille = a => { const d = apparence(a), h = HERO.heros || 'baton'; Object.assign(HERO, d, { cle: d.cle + '-' + h, arme: 'heros', heros: h }); Object.assign(HERO_FRAPPE, d, { cle: d.cle + 'F', arme: '' }); };
@@ -45,8 +46,10 @@ const chevelure = (P, d, dir, b, vent = 0, onde = 0) => { const c = d.p, k = (d.
   if (!dos) { if (k === 'long') pans(23, 2.2, 1.5); if (k === 'milong') pans(18.6, 2.3, 1.5); if (k === 'carre') pans(16.6, 2.5, 2.5); }
   if (k === 'queue' && cote) P.m(10.5, 11 + b, 8 - vent * 2, 19 + b - vent * 3 + onde, 2.4, 1.2, c.h);
   if (k === 'chignon' && !dos) P.e(cote ? 11.4 : 16, (cote ? 6 : 4.8) + b, 3, 2.9, c.h, { brille: 1 }); };
+// Ce qu'une tenue trouvée en rêve ajoute au dessin (tenues-heros.js) : partie = derriere, corps, epaules ou coiffe.
+const modele = (partie, P, d, dir, b, onde = 0, vent = 0) => { const L = d.look || {}, f = PIX.modeles[L.modele]?.[partie]; if (f) f({ P, cote: dir === 'r', dos: dir === 'u', b, onde, vent, c: d.p, L, sur: (pts, k, o) => P.t(pts, k, { sur: 1, ...o }) }); return !!f; };
 const petit = (P, d, dir, fr, seule) => {
-  const c = d.p,  L = d.look || {}, cote = dir === 'r', dos = dir === 'u', robe = L.habit === 'robe', metal = L.metal || OR, manche = L.lourd ? metal : ['armure', 'toge', 'tablier', 'pagne'].includes(L.habit) ? c.s : c.c;
+  const c = d.p,  L = d.look || {}, cote = dir === 'r', dos = dir === 'u', robe = L.habit === 'robe', metal = L.metal || OR, manche = L.manche ? L.manche : L.lourd ? metal : ['armure', 'toge', 'tablier', 'pagne'].includes(L.habit) ? c.s : c.c;
   const genre = fr ? fr[0] : 'r', n = +(fr || 'r0')[1] || 0, A = ALLURE[genre], f = n / 8 * 6.2832, court = genre === 'c', dash = genre === 'd', gliss = genre === 'g', vent = court ? 1 : dash ? 1.6 : genre === 'm' ? .4 : 0, onde = A ? Math.sin(f * 2) : dash ? (n ? 1 : -1) : 0;
   const b = A ? A.haut[n % 4] : dash ? (cote ? 3 : 4) : gliss ? 1 : n ? 1 : 0, sol = 31, cuir = L.bottes || (L.habit === 'armure' ? '#c98a3a' : '#6b4030'), main = L.gants || c.s, pousse = cote ? (dash ? 4 : court ? 1 : gliss ? -1 : 0) : 0;
   const pied = q => A ? [Math.cos(f + q) * A.pas, Math.max(0, -Math.sin(f + q)) * A.leve] : dash ? (q ? [n ? -7 : -5, n ? 2.4 : 0] : [n ? -3 : 4, n ? .8 : 0]) : gliss ? (q ? [-4, 0] : [5, 0]) : q ? [-.8, 0] : [.8, 0];
@@ -58,6 +61,7 @@ const petit = (P, d, dir, fr, seule) => {
   P.ox = pousse;
   // la cape, derrière le corps ; de dos, elle passe devant (plus bas)
   if (L.cape && !dos) cote ? P.t([[14, 18 + b], [11.6, 18.6 + b], [8 - vent * 3, 28.4 + b * .5 - vent * 1.6 + onde * .6], [13.4 - vent * 2, 29.4 - vent]], L.cape, { trait: 1 }) : P.t([[10.4, 18 + b], [21.6, 18 + b], [24.6 + onde * .6, 28.8], [7.4 + onde * .6, 28.8]], L.cape, { trait: 1 });
+  modele('derriere', P, d, dir, b, onde, vent);
   if (L.carquois && !dos) { P.m(cote ? 11 : 10, 14 + b, cote ? 12 : 11.6, 24 + b, 1.7, 1.7, BOIS); P.p(cote ? 10 : 9, 11 + b, '#ffffff'); P.p(cote ? 12 : 11, 12 + b, '#e5484d'); }
   // ce qui flotte derrière : longs cheveux, queue de cheval, écharpe
   chevelure(P, d, dir, b, vent, onde);
@@ -77,7 +81,7 @@ const petit = (P, d, dir, fr, seule) => {
   P.t(cote ? [[12.6, 18 + b], [19, 18 + b], [19.8 - fin, 23 + b], [(robe ? 20.8 : 20) + r * .5 - (dash ? 5 : 0), bas], [(robe ? 11 : 11.8) - r - (dash ? 6 : 0), bas - (dash ? 1.4 : 0)], [12 + fin, 23 + b]] : [[11.6 + fin * .5, 18 + b], [20.4 - fin * .5, 18 + b], [20.4 - fin, 23 + b], [(robe ? 23 : 21.4) + h + (dash ? 1.4 : 0), bas], [(robe ? 9 : 10.6) + h - (dash ? 1.4 : 0), bas], [11.6 + fin, 23 + b]], L.habit === 'pagne' ? c.s : c.c, { trait: 1 });
   const sur = (pts, k, o) => P.t(pts, k, { sur: 1, ...o });
   if (robe) { P.forme(0, 26, 32, 32, (x, y) => y > bas - 1.9 && y < bas + .4 && x > (cote ? 8 : 7) - (dash ? 6 : 0) ? [(x - 16) / 12, 0] : null, c.d, { sur: 1 }); P.l(cote ? 17 : 14, 25 + b, (cote ? 18 : 13) + h, bas - 3, rampe(c.c)[2]); P.l(cote ? 14 : 18, 25 + b, (cote ? 13 : 19) + h, bas - 3, rampe(c.c)[1]); }
-  if (L.habit === 'armure') { sur([[10, 18 + b], [22, 18 + b], [22, 23 + b], [10, 23 + b]], metal, { lum: .05 }); if (!dos) { P.l(13, 21 + b, 15, 21 + b, rampe(metal)[2]); P.l(17, 21 + b, 19, 21 + b, rampe(metal)[2]); } for (let x = 11; x < 22; x += 2) P.l(x, 24.2 + b, x + h, 27 + b, rampe(c.r)[x % 4 === 3 ? 3 : 2]); P.l(11, 23 + b, 20, 23 + b, '#7d3a2a'); }
+  if (modele('corps', P, d, dir, b, onde, vent)); else if (L.habit === 'armure') { sur([[10, 18 + b], [22, 18 + b], [22, 23 + b], [10, 23 + b]], metal, { lum: .05 }); if (!dos) { P.l(13, 21 + b, 15, 21 + b, rampe(metal)[2]); P.l(17, 21 + b, 19, 21 + b, rampe(metal)[2]); } for (let x = 11; x < 22; x += 2) P.l(x, 24.2 + b, x + h, 27 + b, rampe(c.r)[x % 4 === 3 ? 3 : 2]); P.l(11, 23 + b, 20, 23 + b, '#7d3a2a'); }
   else if (L.habit === 'toge') { sur([[10, 17 + b], [14, 17 + b], [22, 26 + b], [22, 28 + b], [18, 28 + b]], c.d); }
   else if (L.habit === 'tablier') { sur([[12, 20 + b], [20, 20 + b], [21, 29 + b], [11, 29 + b]], c.d); P.l(13, 18 + b, 13, 20 + b, rampe(c.d)[1]); P.l(18, 18 + b, 18, 20 + b, rampe(c.d)[1]); }
   else if (L.habit === 'pagne') { sur([[9, 23.4 + b], [24, 23.4 + b], [24, 29 + b], [9, 29 + b]], c.c); P.l(11, 23 + b, 20, 23 + b, c.d); if (!dos) { P.l(cote ? 17 : 13, 20 + b, cote ? 19 : 14, 20 + b, rampe(c.s)[2]); if (!cote) P.l(17, 20 + b, 19, 20 + b, rampe(c.s)[2]); } if (L.fourrure) { P.m(11.4, 18.6 + b, 20.6, 18.6 + b, 1.9, 1.9, L.fourrure, { trait: 1 }); P.l(12, 20 + b, 19, 24 + b, c.d); } }
@@ -98,11 +102,12 @@ const petit = (P, d, dir, fr, seule) => {
   if (L.habit === 'bouffon') for (let x = cote ? 12 : 10; x < (cote ? 21 : 23); x += 2.4) P.e(x, 18.4 + b, 1.5, 1.5, '#ffffff');
   if (L.habit === 'antique' && !dos) P.p(cote ? 16 : 13, 18 + b, OR); // la fibule
   if (L.capuchon && dos) P.t([[10.6, 16 + b], [21.4, 16 + b], [19, 21.4 + b], [16, 23.6 + b], [13, 21.4 + b]], c.c, { trait: 1 });
-  tete(P, d, dir, b); P.ox = 0;
+  modele('epaules', P, d, dir, b, onde, vent); tete(P, d, dir, b, onde, vent); P.ox = 0;
   if (!derriere) arme();
   if (L.bouclier && !dos) bouclier(P, L.bouclier, (cote ? 14 : 9) + pousse, 23.5 + b);
 };
-const tete = (P, d, dir, b) => {
+const tete = (P, d, dir, b, onde, vent) => { crane(P, d, dir, b); modele('coiffe', P, d, dir, b, onde, vent); };
+const crane = (P, d, dir, b) => {
   const c = d.p, L = d.look || {}, cote = dir === 'r', dos = dir === 'u', y = 12.6 + b, x = cote ? 16.4 : 16, O = '#2a1836', B = '#ffffff', H = rampe(c.h);
   const yeux = () => { if (dos) return; const iris = L.yeux || O;
     if (cote) { P.r(19, 13 + b, 1, 3, O); P.p(20, 13 + b, B); P.p(20, 14 + b, B); P.p(18, 16 + b, mele(c.s, '#ff6a6a', .35)); }
@@ -151,17 +156,18 @@ const vignette = d => cache('vig' + d.id, () => mk(24, 22, c => c.drawImage(pers
 const rite = (q, flip, d = HERO) => cache(['rite', d.cle, q, !!flip].join(), () => forge(40, 40, P => { const c = d.p, L = d.look, o = { trait: 1 }, robe = L.habit === 'robe', pied = L.bottes || '#6b4030';
   if (d.heros) PIX.armes.plante(P, d.heros); else { P.m(9, 12, 9, 36, .9, .9, BOIS); P.t([[10, 9], [7, 7], [3, 8], [1, 13], [5, 11], [10, 12]], '#d5defa', { n: [-.4, -.6] }); }
   const T = { p: c, look: L }, place = (dx, dy, f) => { P.ox = dx; P.oy = dy; f(); P.ox = P.oy = 0; }, visage = (dx, dy, dir) => place(dx, dy, () => tete(P, T, dir, 0));
+  if (L.modele) place(4, q ? 7 : 4, () => modele('derriere', P, d, q ? 'r' : 'd', 0));
   if (!q) { place(4, 4, () => chevelure(P, T, 'd', 0)); if (L.cape) P.t([[15, 22], [25, 22], [28, 34], [12, 34]], L.cape, o); if (L.capuchon) P.m(15, 21.6, 25, 21.6, 2.6, 2.6, c.c, o);
-    if (robe) { P.t([[15.6, 22], [24.4, 22], [27.4, 35.4], [12.6, 35.4]], c.c, o); P.t([[12, 34], [28, 34], [28, 36], [12, 36]], c.d, { sur: 1 }); }
+    if (robe) { P.t([[15.6, 22], [24.4, 22], [27.4, 35.4], [12.6, 35.4]], c.c, o); P.t([[12, 34], [28, 34], [28, 36], [12, 36]], c.d, { sur: 1 }); if (L.modele) detailTenue(P, L, c, 20, 22); }
     else { for (const x of [17.6, 22.4]) { P.m(x, 29, x, 34, 1.7, 1.5, c.d); P.e(x, 35, 1.9, 1.3, pied); } P.t([[15.6, 22], [24.4, 22], [25, 31.4], [15, 31.4]], c.c, o); detailTenue(P, L, c, 20, 22); }
     visage(4, 4, 'd'); for (const s of [-1, 1]) { P.m(20 + s * 4.6, 24, 20 + s * 8, 13, 2, 1.6, c.c, o); P.e(20 + s * 8, 11.4, 1.7, 1.7, c.s); } if (L.echarpe) P.m(16.4, 22.6, 23.6, 22.6, 1.6, 1.6, c.d, o); P.e(20, 3.6, 3.2, 3, '#6fe6e0', { brille: 1 }); P.e(19.4, 3, 1.4, 1.3, '#ffffff'); return; }
   place(5, 9, () => chevelure(P, T, 'r', 0)); if (L.cape) P.t([[14, 25], [18, 25], [15, 35], [7, 35.6]], L.cape, o); if (L.capuchon) P.e(16, 27, 3.6, 3, c.c, o);
-  if (robe) { P.t([[14, 25], [23, 25], [28, 35.6], [9, 35.6]], c.c, o); P.t([[8, 34], [30, 34], [30, 36], [8, 36]], c.d, { sur: 1 }); }
+  if (robe) { P.t([[14, 25], [23, 25], [28, 35.6], [9, 35.6]], c.c, o); P.t([[8, 34], [30, 34], [30, 36], [8, 36]], c.d, { sur: 1 }); if (L.modele) detailTenue(P, L, c, 19.6, 25); }
   else { P.m(12, 34.4, 20, 34.4, 1.7, 1.7, c.d); P.e(10.6, 34.4, 1.7, 1.9, pied, o); P.m(17, 32, 23.6, 32.6, 2.3, 2, c.d, o); P.m(23.6, 32.6, 23.4, 34.6, 1.7, 1.5, c.d); P.e(24.4, 35.2, 2.2, 1.2, pied); P.t([[14.6, 25], [22.6, 25], [22, 33], [13.6, 33]], c.c, o); detailTenue(P, L, c, 19.6, 25); }
   P.m(24, 27, 30, 34, 2, 1.7, c.c, o); if (!robe) P.m(21.6, 26.6, 25, 28, 1.9, 1.9, c.c); P.e(31, 35, 1.9, 1.4, c.s); visage(5, 9, 'r'); if (L.echarpe) { P.m(15.6, 27, 23, 27.4, 1.6, 1.5, c.d, o); P.m(15, 27, 10, 30, 1.4, 1.1, c.d, o); }
 }, { flip }));
 // Le détail d'une tenue courte pendant le Réveil : x = milieu du buste, y = épaules.
-const detailTenue = (P, L, c, x, y) => { if (L.pull) P.t([[x - 1.6, y], [x + 1.6, y], [x + 1.6, y + 9.6], [x - 1.6, y + 9.6]], L.pull, { sur: 1 });
+const detailTenue = (P, L, c, x, y) => { if (L.modele) { const k = x === 20, d = { p: c, look: L }; P.ox = x - (k ? 16 : 15.6); P.oy = y - 18; modele('corps', P, d, k ? 'd' : 'r', 0); modele('epaules', P, d, k ? 'd' : 'r', 0); P.ox = P.oy = 0; } if (L.pull) P.t([[x - 1.6, y], [x + 1.6, y], [x + 1.6, y + 9.6], [x - 1.6, y + 9.6]], L.pull, { sur: 1 });
   if (L.neon) { P.t([[x - 7, y - 1], [x + 7, y - 1], [x + 7, y + 1.6], [x - 7, y + 1.6]], c.d, { sur: 1 }); P.l(x - 2, y + 3, x, y + 5, L.neon); P.l(x + 2, y + 3, x, y + 5, L.neon); }
   if (L.bord) { P.t([[x - 7, y + 7.6], [x + 7, y + 7.6], [x + 7, y + 10], [x - 7, y + 10]], L.bord, { sur: 1 }); P.l(x - 4, y + 5, x + 3, y + 5, '#7a4a2a'); } };
 
@@ -175,7 +181,7 @@ const boule = d => cache('boule' + d.cle, () => forge(32, 36, P => { const c = d
 // ------------------------------------------------------------
 const portrait = d => cache('por' + (d.id || d.cle), () => forge(64, 64, P => {
   const c = d.p, L = d.look || {}, S = rampe(c.s), H = rampe(c.h), o = { trait: 1 }, enc = '#33203c', peau = mele(c.s, '#c2456a', .3);
-  const cap = L.tete === 'capuche', gros = L.carrure ? 4 : 0;
+  const cap = L.tete === 'capuche', gros = L.carrure ? 4 : 0, X = PIX.modeles[L.modele]; X?.fond?.(P);
   // cheveux derrière
   if (L.coif === 'long') { P.t([[14, 22], [50, 22], [54, 46], [50, 64], [14, 64], [10, 46]], c.h, { lum: -.25 }); P.l(15, 34, 13, 60, H[1]); P.l(50, 34, 51, 60, H[1]); }
   if (L.coif === 'queue') P.t([[44, 14], [56, 18], [61, 34], [57, 52], [54, 40], [46, 26]], c.h);
@@ -189,7 +195,7 @@ const portrait = d => cache('por' + (d.id || d.cle), () => forge(64, 64, P => {
   // buste
   P.t([[27, 42], [37, 42], [38, 54], [26, 54]], c.s, { lum: -.35 });
   P.t([[24 - gros, 51], [40 + gros, 51], [54 + gros, 57], [58 + gros, 65], [6 - gros, 65], [10 - gros, 57]], L.habit === 'pagne' ? c.s : c.c, o);
-  if (L.habit === 'armure') { P.t([[24, 51], [40, 51], [50, 56], [50, 65], [14, 65], [14, 56]], L.metal || OR, { brille: 1, trait: 1 }); const M = rampe(L.metal || OR)[2]; P.l(32, 55, 32, 64, M); P.l(18, 61, 29, 63, M); P.l(35, 63, 46, 61, M); for (const x of [11, 53]) { const q = L.lourd ? L.metal : L.cape || c.r; P.e(x, 59, 7, 6, q, o); P.l(x - 5, 61, x + 4, 61, rampe(q)[1]); } }
+  if (X?.buste) X.buste(P, c, L); else if (L.habit === 'armure') { P.t([[24, 51], [40, 51], [50, 56], [50, 65], [14, 65], [14, 56]], L.metal || OR, { brille: 1, trait: 1 }); const M = rampe(L.metal || OR)[2]; P.l(32, 55, 32, 64, M); P.l(18, 61, 29, 63, M); P.l(35, 63, 46, 61, M); for (const x of [11, 53]) { const q = L.lourd ? L.metal : L.cape || c.r; P.e(x, 59, 7, 6, q, o); P.l(x - 5, 61, x + 4, 61, rampe(q)[1]); } }
   else if (L.habit === 'toge') { P.t([[24, 51], [40, 51], [35, 58], [29, 58]], c.s); P.t([[12, 55], [22, 51], [50, 65], [28, 65]], c.d, o); P.l(20, 55, 38, 65, rampe(c.d)[1]); }
   else if (L.habit === 'tablier') { P.t([[24, 51], [40, 51], [36, 57], [28, 57]], c.s); P.t([[20, 58], [44, 58], [46, 65], [18, 65]], c.d, o); P.l(21, 52, 21, 58, rampe(c.d)[1]); P.l(43, 52, 43, 58, rampe(c.d)[1]); }
   else if (L.habit === 'robe') { P.t([[24, 50], [40, 50], [34, 62], [30, 62]], c.d, o); P.t([[27, 50], [37, 50], [32, 58]], c.s, { lum: -.2 }); }
@@ -246,6 +252,7 @@ const portrait = d => cache('por' + (d.id || d.cle), () => forge(64, 64, P => {
     if (L.fleurs) for (const [x, y, k] of [[15, 17, 1], [22, 10, 0], [31, 7, 1], [41, 9, 0], [48, 16, 1]]) { for (let i = 0; i < 5; i++) P.e(x + Math.cos(i * 1.26) * 2.6, y + Math.sin(i * 1.26) * 2.6, 1.9, 1.9, k ? L.fleurs : '#ffffff', { trait: i === 0 }); P.e(x, y, 1.4, 1.4, OR); P.t([[x + 3, y + 2], [x + 6, y + 3], [x + 3, y + 5]], '#4fa05a'); }
     if (L.chapeau) { P.e(32, 17, 29, 6.6, L.chapeau, { trait: 1 }); P.e(32, 11, 16, 11, L.chapeau, { trait: 1 }); P.t([[15, 13], [49, 13], [49, 17], [15, 17]], c.d, { sur: 1 }); for (let i = 8; i < 57; i += 4) P.p(i, 18 + (i % 8 ? 1 : 0), rampe(L.chapeau)[2]); P.voile((x, y) => y > 22 && y < 27 && Math.abs(x - 32) < 15, '#3a2050', .3); } }
   if (L.echarpe) { P.m(20, 52, 44, 52, 4, 4, c.d, o); P.m(22, 55, 42, 56, 3.4, 3.4, c.d, o); P.t([[38, 55], [45, 55], [47, 65], [39, 65]], c.d, o); }
+  X?.front?.(P, c, L);
 }));
 habille(APPARENCE);
 Object.assign(PIX, { HERO, HERO_FRAPPE, NECRO, apparence, habille, empoigne, lueurArme, person, boule, vignette, rite, portrait, PX: 16, PY: 32 });

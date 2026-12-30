@@ -38,11 +38,10 @@ h1,h2,h3{font-family:var(--px);font-weight:400;line-height:1;margin:0}
 #traces{display:flex;gap:6px;padding:5px 9px;border-radius:6px;background:#17133ab8}#traces[hidden]{display:none}#traces i{width:10px;height:15px;border-radius:5px 5px 2px 2px;background:#5a5478}#traces .on{background:linear-gradient(#ffd0f0,#ff6ad0)}
 #boss{width:min(100%,340px);text-align:center;font:400 22px/1 var(--px);color:#fff;text-shadow:0 2px 0 var(--ink)}#boss b{font-weight:400}
 #boss .jauge{height:14px;margin-top:2px;--c:#e5484d}
-#garde{width:min(100%,240px);text-align:center;font:400 20px/1 var(--px);color:#fff;text-shadow:0 2px 0 var(--ink)}#garde b{font-weight:400}
-#garde .jauge{height:12px;margin-top:2px;--c:#5cd97e}#garde.bas .jauge{--c:#ff8a5c}
 #feux canvas{width:92px;height:32px;margin:-4px 0;image-rendering:pixelated}
-#toasts{display:grid;gap:4px;justify-items:center}
-#toasts div{border-radius:7px;background:#17133ad9;color:#fff;font:400 19px/1 var(--px);padding:5px 10px;border:2px solid var(--c,#fff);text-align:center}
+/* Les messages : à droite, sous la quête, pour laisser le milieu de l'écran libre. */
+#toasts{grid-column:1/-1;justify-self:end;width:min(38vw,220px);display:grid;gap:4px;justify-items:end}
+#toasts div{border-radius:7px;background:#17133ab8;color:#fff;font:400 18px/1 var(--px);padding:5px 10px;border:2px solid var(--c,#fff);text-align:center;text-wrap:balance}
 /* Commandes transparentes */
 #stick{position:absolute;left:0;bottom:0;width:48%;height:var(--bas);max-width:260px;touch-action:none}
 #stick::before,#stick::after{content:"";position:absolute;left:50%;top:50%}
@@ -117,7 +116,7 @@ kbd{display:inline-block;font:600 13px/1 Figtree,sans-serif;background:var(--pap
 .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 14px}.keys canvas{width:36px;image-rendering:pixelated}.keys dt{font-weight:700;color:var(--sun)}.keys dd{margin:0}
 @media(orientation:landscape){
   #shell{--bas:min(228px,62vh)}
-  #haut{grid-template-columns:230px minmax(0,1fr) auto}#avis{grid-area:1/2;align-content:start}
+  #haut{grid-template-columns:230px minmax(0,1fr) auto}#avis{grid-area:1/2;align-content:start}#toasts{grid-area:1/2;align-self:start;margin-top:50px;width:180px}
   #equipe{grid-template-columns:repeat(4,36px)}
   #coin{grid-template-columns:auto auto}#feux{grid-area:1/1;align-self:center}#menu{grid-area:1/2}#carte{grid-area:2/1/auto/span 2}
   #stick{width:34%}

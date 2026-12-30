@@ -26,6 +26,7 @@ Première version jouable :
 - 3 coffres (équipement et lueurs) et 3 tombes (défunts et lueurs) par rêve, cachés loin les uns des autres, du plus proche au plus lointain ;
 - 8 ennemis tirés de la mythologie grecque (Spartoi, Satyre, Harpie, Jarre de Pandore, Empuse, Centaure, Cyclope, Cerbère), chacun avec son attaque animée ;
 - un boss secret, Méduse, dans chaque rêve en difficile et en extrême, jamais en normal. Sa quête est cachée : rien ne l'annonce, elle s'ouvre en examinant une première statue de pierre. Il faut alors en retrouver 2 autres, et la dernière ouvre un trou vers sa tanière. Rayon rouge qui change en pierre pendant 6 secondes, serpents venus des quatre coins, saut qui fait tomber des rochers et coup de queue. La battre donne un objet et une invocation épique ou légendaire. Réglages dans `MEDUSE` et `MODES` (`meduse`), dans `donnees.js` ;
+- 17 tenues à trouver dans les rêves, clins d'oeil à Zelda, NieR, Drakengard, Fire Emblem, Diablo et Skyrim (`tenues-heros.js`). Petite chance dans chaque coffre, sur chaque ennemi et sur les boss, jamais de doublon. Comme le reste du butin, une tenue trouvée est perdue si on tombe avant de rentrer. Elles se portent au miroir de la chambre et ne changent rien aux combats. Réglages : `TENUES` et `BUTIN_TENUE`, dans `donnees.js` ;
 - 17 armes pour le héros (7 communes, 5 rares, 3 épiques, 2 légendaires), chacune avec son dessin, visible dans sa main, au garage, sur le bouton d'attaque et pendant le coup (`armes-heros.js`). Plus l'arme est rare, plus elle est travaillée : commune simple, rare avec étincelles, épique très sombre aux flammes noires, légendaire avec un effet au sol à chaque attaque (le cadran de Cronos, le cercle magique d'Hécate). À +10, n'importe quelle arme gagne en plus un éclat à sa couleur. Tout cela est visuel : dégâts et portée ne changent pas ;
 - des temps de recharge (attaque 2 s, esquive 4 s, Réveil 10 s au départ), réglables, comme les fontaines, les secondes chances (0 pour l'instant), la quête, les vagues, les embuscades, la vie des villageois, les coffres, les tombes et le prix des niveaux, en haut de `donnees.js` ;
 - 4 caractéristiques pour le héros, de 0 à 50 points chacune, réglables dans `donnees.js` (`PAR_POINT` et `PALIERS_INVOCATEUR`) :
@@ -77,6 +78,7 @@ Il n'y a rien à installer : télécharge le dossier et ouvre `index.html` dans 
 | `donnees.js` | les défunts, l'équipement et ses raretés, le plan du village : ce qui se change le plus facilement |
 | `pinceau.js` | le moteur de dessin : il transforme des volumes simples en pixel art ombré |
 | `personnages.js` | le héros, les défunts et leurs portraits |
+| `tenues-heros.js` | les tenues à trouver en rêve : leurs dessins, de face, de profil, de dos et en portrait |
 | `armes-heros.js` | les armes du héros : dessins, effets par rareté et éclat du +10 |
 | `ennemis.js` | les ennemis, le Minotaure et sa hache |
 | `armes.js` | les armes des invocations : gestes d'attaque, projectiles, pièges, boue et zombies |

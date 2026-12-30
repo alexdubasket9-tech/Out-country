@@ -33,10 +33,12 @@ Première version jouable :
   - Esprit : 1 % d'attente en moins pour le Réveil et +4 % de soins aux invocations, par point. Le Réveil rend 1 point de vie au héros, +1 par point d'Esprit ;
   - Invocateur : 1 invocation en rêve au départ, 2 à 5 points, puis 3, 4, 5, 6, 7 et 8 à 13, 20, 28, 35, 43 et 50 points ;
 - une arme et une armure, en 4 raretés. Chaque objet trouvé tire ses bonus et ses effets au hasard (tout se règle dans `donnees.js` : `RARETES_OBJET`, `OBJETS`, `BONUS`, `EFFETS`) :
-  - en mode normal, commun (50 % des coffres) : 1 bonus ; rare (30 %) : 1 bonus et 1 effet ; épique (15 %) : 1 bonus et 2 effets ; légendaire (5 %) : 2 bonus et 3 effets. Le Minotaure ne lâche jamais de commun (55, 33 et 12 %) ;
+  - en mode normal, commun (25 % des coffres) : 1 bonus ; rare (40 %) : 1 bonus et 1 effet ; épique (25 %) : 1 bonus et 2 effets ; légendaire (10 %) : 2 bonus et 3 effets. Le Minotaure ne lâche jamais de commun (55, 33 et 12 %) ;
+  - explorer paie plus que tuer en boucle : un ennemi de base lâche rarement un objet (2,5 %, commun à 90 %, rare à 10 %) ou une invocation (2 %, toujours commune). L'épique et le légendaire ne viennent que des coffres, des tombes et des boss. Réglages dans `BUTIN_ENNEMI` et `MODES` ;
   - effets d'arme, tous lancés avec le coup de faux : grande faux, faux lancée, ronde de faux (1 à 3), pluie de faux (3 à 8) ;
   - effets d'armure : onde de choc, esquives en réserve (2 à 4), ossements (2 à 10), sang partagé, cercueil piégé (1 à 3) ;
-  - au garage : équiper, améliorer, recycler contre des lueurs ;
+  - au garage : équiper, améliorer, vendre contre des lueurs (une pièce, ou tous les communs en trop d'un coup) ;
+  - amélioration jusqu'à +10. Réussite garantie jusqu'à +4, puis 90, 80, 70, 60, 50 et 40 %. Un raté coûte les lueurs, sans abîmer la pièce ; en visant +9 ou +10, il la fait redescendre d'un niveau. Réglages : `REUSSITE`, `CHUTE` et `PRIX_AMELIORATION` ;
 - 13 invocations sur les 85 prévues, en 3 classes, 8 au maximum dans l'équipe. Chacune a son attaque, ses bonus et ses malus, réglables dans `donnees.js` (`DEFUNTS` et `POUVOIRS`) :
 
   | Classe | Commun | Rare | Épique | Légendaire |
@@ -46,7 +48,7 @@ Première version jouable :
   | Magicien | Sorcier, Mage blanc | Mage noir | Nécromancien | |
 
 - à la toute première tombe, le joueur choisit une classe et reçoit au hasard un de ses 2 communs ;
-- en mode normal, une tombe donne un commun (62 %), un rare (26 %), un épique (10 %) ou un légendaire (2 %). Le Minotaure ne donne jamais de commun ;
+- en mode normal, une tombe donne un commun (40 %), un rare (36 %), un épique (18 %) ou un légendaire (6 %). Le Minotaure ne donne jamais de commun ;
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;
 - des déplacements fluides : marche et course en 8 images, au rythme de la vitesse réelle de chaque personnage, et une animation de plongeon à l'esquive ;

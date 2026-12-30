@@ -168,7 +168,7 @@ const RARETES_OBJET = {
 // Un raté coûte les lueurs mais n'abîme jamais la pièce. À partir de CHUTE, il fait aussi redescendre la pièce d'un niveau.
 const REUSSITE = [100, 100, 100, 100, 90, 80, 70, 60, 50, 40];
 const CHUTE = 9; // niveau visé à partir duquel un raté fait perdre 1 niveau
-const PRIX_AMELIORATION = n => 20 + n * 20; // lueurs pour passer de +n à +(n+1)
+const PRIX_AMELIORATION = [30, 60, 100, 160, 260, 420, 700, 1400, 2500, 4500]; // lueurs pour passer à +1, +2… +10 : de plus en plus cher, +8, +9 et +10 sont l'objectif de fin de jeu
 // Les pièces. depart = équipement de départ, sans bonus et jamais dans un coffre.
 // avant = ce que devient une pièce trouvée avant les raretés : bonus, effets, améliorations offertes pour ne rien perdre.
 const OBJETS = {

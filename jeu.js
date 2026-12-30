@@ -837,7 +837,7 @@ const pDefunts = () => { ajusteEquipe(); const l = possedes(), cap = capacite(),
 // La fiche d'une pièce : nom et rareté, bonus, puis effets.
 const detail = p => { const O = OBJETS[p.id], r = rarete(p), k = rang(p); return `<strong style="color:${r.c}">${O.nom}${p.n ? ' +' + p.n : ''}</strong><small class="ligne"><b style="color:${r.c}">${r.nom}</b>${p.n ? `<b>${O.type === 'arme' ? `+${p.n * 2 * FORCE_FAUX} dégâts` : `+${p.n * 6} vie`} d'amélioration</b>` : ''}</small>`
   + (O.depart ? `<small>${O.depart}</small>` : '') + p.s.map(b => `<small class="actuel">${BONUS[b].dit(BONUS[b].v[k])}</small>`).join('') + p.m.map(e => `<small class="effet"><b>${EFFETS[e].nom}</b> : ${EFFETS[e].dit(EFFETS[e].v[k - 1])}</small>`).join(''); };
-const prixObjet = p => PRIX_AMELIORATION(p.n), rendu = p => rarete(p).vente + 5 * p.n * (p.n + 1); // vendre rend aussi la moitié des améliorations réussies
+const prixObjet = p => PRIX_AMELIORATION[p.n], rendu = p => rarete(p).vente + PRIX_AMELIORATION.slice(0, p.n).reduce((a, b) => a + b, 0) / 2; // vendre rend aussi la moitié des améliorations réussies
 // Une tentative d'amélioration, payée dans tous les cas : 'reussi', 'rate' ou 'chute' (un niveau de perdu).
 const ameliore = p => { save.lueurs -= prixObjet(p); if (Math.random() * 100 < REUSSITE[p.n]) { p.n++; return 'reussi'; } if (p.n + 1 >= CHUTE) { p.n--; return 'chute'; } return 'rate'; };
 const vend = l => { for (const p of l) { save.lueurs += rendu(p); save.jetes.push(p.u); } save.sac = save.sac.filter(p => !l.includes(p)); };

@@ -38,7 +38,7 @@ Première version jouable :
   - effets d'arme, tous lancés avec le coup de faux : grande faux, faux lancée, ronde de faux (1 à 3), pluie de faux (3 à 8) ;
   - effets d'armure : onde de choc, esquives en réserve (2 à 4), ossements (2 à 10), sang partagé, cercueil piégé (1 à 3) ;
   - au garage : équiper, améliorer, vendre contre des lueurs (une pièce, ou tous les communs en trop d'un coup) ;
-  - amélioration jusqu'à +10. Réussite garantie jusqu'à +4, puis 90, 80, 70, 60, 50 et 40 %. Un raté coûte les lueurs, sans abîmer la pièce ; en visant +9 ou +10, il la fait redescendre d'un niveau. Réglages : `REUSSITE`, `CHUTE` et `PRIX_AMELIORATION` ;
+  - amélioration jusqu'à +10. Réussite garantie jusqu'à +4, puis 90, 80, 70, 60, 50 et 40 %. Chaque niveau coûte plus cher : 30, 60, 100, 160, 260, 420, 700, puis 1 400, 2 500 et 4 500 lueurs pour +8, +9 et +10. Un raté coûte les lueurs, sans abîmer la pièce ; en visant +9 ou +10, il la fait redescendre d'un niveau. Réglages : `REUSSITE`, `CHUTE` et `PRIX_AMELIORATION` ;
 - 13 invocations sur les 85 prévues, en 3 classes, 8 au maximum dans l'équipe. Chacune a son attaque, ses bonus et ses malus, réglables dans `donnees.js` (`DEFUNTS` et `POUVOIRS`) :
 
   | Classe | Commun | Rare | Épique | Légendaire |

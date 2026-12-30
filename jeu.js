@@ -392,7 +392,7 @@ const victoire = b => { run.fini = true; run.gagne = true; for (const f of foes)
 const allieKo = () => allies.filter(a => a.ko);
 // La faux spectrale apparaît, balaie tout l'arc touché, et se dissipe.
 // Son dessin et ses effets dépendent de l'arme portée et de sa rareté (armes-heros.js) ; à +10, une onde s'ajoute.
-const sortFaux = () => { H.sens = -H.sens; H.faux = H.fauxD; SON.faux(); const p = porte1('arme'), r = calc().portee, k = OBJETS[p.id].rarete; if (PIX.armes.SOLS[k]) { const d = k === 'legendaire' ? .85 : .6; fx.push({ k: 'arme', r: k, x: H.x, y: H.y, l: r + 4, t: d, d }); } if (p.n >= 10) fx.push({ k: 'dix', id: p.id, x: H.x, y: H.y, l: r, t: .45, d: .45 }); };
+const sortFaux = () => { H.sens = -H.sens; H.faux = H.fauxD; SON.faux(); const p = porte1('arme'), r = calc().portee, k = OBJETS[p.id].rarete; if (PIX.armes.style(p.id).sol) { const d = k === 'legendaire' ? .85 : .6; fx.push({ k: 'arme', id: p.id, x: H.x, y: H.y, l: r + 4, t: d, d }); } if (p.n >= 10) fx.push({ k: 'dix', id: p.id, x: H.x, y: H.y, l: r, t: .45, d: .45 }); };
 const teinte = () => PIX.armes.style(porte1('arme').id);
 const angleFaux = () => { const q = 1 - H.faux / H.fauxD, p = Math.min(1, q / .6), e = 1 - (1 - p) ** 2, sens = H.sens, amp = 1.95, a = Math.atan2(H.ay, H.ax); return { q, sens, debut: a - sens * amp, z: a + sens * amp * (2 * e - 1) }; };
 const majFaux = dt => { if (H.faux <= 0) return; H.faux -= dt; if (H.faux > 0) return; H.faux = .0001; const { z } = angleFaux(), r = calc().portee; H.faux = 0; for (let i = 0; i < 7; i++) fx.push({ k: 'p', x: H.x + Math.cos(z) * r * i / 6, y: H.y - 6 + Math.sin(z) * r * i / 6, vx: rnd(-12, 12), vy: rnd(-45, -20), t: rnd(.2, .45), c: pick(teinte().bouts) }); };
@@ -683,7 +683,7 @@ const dessineFaux = () => { const { q, sens, debut, z } = angleFaux(), bout = ca
     for (let r = 0; r < e; r += 1.5 * ech) R(g, x0 + Math.cos(a) * (bout - r), y0 + Math.sin(a) * (bout - r), pt, pt, r < 2 ? S.t[0] : r < e * .55 ? S.t[1] : S.t[2]); }
   const effets = () => PIX.armes.coup(g, arme.id, arme.n, { x: x0, y: y0, bout, debut, z, q, sens, ech });
   if (q > .88) return effets(); const taille = Math.min(ech, 1.45), d = bout - 32 * taille, cote = PIX.RT * taille, pose = (a, f) => f(PIX.armes.tournee(arme.id, a, sens < 0), Math.round(x0 + Math.cos(a) * d - cote / 2), Math.round(y0 + Math.sin(a) * d - cote / 2)), blanc = (im, a, c) => PIX.white(im, ['grande', arme.id, Math.round(a / 6.2832 * 48), sens].join(), c);
-  if (OBJETS[arme.id].rarete === 'legendaire') for (let i = 3; i > 0; i--) { const a = z - sens * i * .42; if ((a - debut) * sens > 0) pose(a, (im, x, y) => { g.globalAlpha = .5 - i * .12; g.drawImage(blanc(im, a, i % 2 ? S.t[1] : S.t[0]), x, y, cote, cote); g.globalAlpha = 1; }); } // les échos de la faux dans le temps
+  if (OBJETS[arme.id].rarete === 'legendaire') for (let i = 3; i > 0; i--) { const a = z - sens * i * .42; if ((a - debut) * sens > 0) pose(a, (im, x, y) => { g.globalAlpha = .5 - i * .12; g.drawImage(blanc(im, a, i % 2 ? S.t[1] : S.t[0]), x, y, cote, cote); g.globalAlpha = 1; }); } // les échos de l'arme
   pose(z, (im, x, y) => { if (arme.n >= 10) { const b = blanc(im, z, S.plus); for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(b, x + i * taille, y + j * taille, cote, cote); } g.drawImage(q < .1 || q > .76 ? blanc(im, z, S.t[1]) : im, x, y, cote, cote); }); effets(); };
 // Le héros et l'arme dans sa main : l'éclat du +10 derrière lui, puis ce qui s'échappe de l'arme.
 const dessineHeros = aura => { const { id, n } = porte1('arme'), k = image(H), fr = H.dash > 0 ? poseDash() : H.glisse > 0 ? 'g0' : k < 0 ? 'r' + (k + 2) : (H.court ? 'c' : 'm') + k, x = Math.round(H.x), y = Math.round(H.y), s = H.dir === 'l' ? -1 : 1, libre = H.dash <= 0 && !(H.pierre > 0);
@@ -721,7 +721,7 @@ const dessineTir = s => { if (PIX.tirAllie(g, s, time)) return; const l = Math.h
   R(g, s.x - 3, s.y - 3, 7, 7, '#17133a'); R(g, s.x - 2, s.y - 2, 5, 5, s.c); if (s.k === 'flamme') R(g, s.x - 1, s.y - 1, 3, 3, '#ffe0ff'); else R(g, s.x - 1, s.y - 1, 2, 2, '#ffe88a'); };
 // Effets au sol, dessinés sous les personnages. p va de 1 (début) à 0 (fin).
 const SOL = {
-  arme: (f, p) => PIX.armes.SOLS[f.r](g, f.x, f.y - 4, f.l, p),
+  arme: (f, p) => PIX.armes.sol(g, f.id, f.x, f.y - 4, f.l, p),
   dix: (f, p) => PIX.armes.onde10(g, f.id, f.x, f.y - 4, f.l, p),
   d: (f, p) => { const im = PIX.person(PIX.HERO, PIX.HERO.cle, f.dir, f.fr), x = fin(f.x) - PIX.PX, y = fin(f.y) - PIX.PY + 1; g.globalAlpha = .75 * p; g.drawImage(PIX.white(im, 'ombre' + PIX.HERO.cle + f.dir + f.fr + (p > .55), p > .55 ? '#8f7ff0' : '#5fd8e8'), x, y); g.globalAlpha = .4 * p; g.drawImage(im, x, y); g.globalAlpha = 1; },
   onde: (f, p) => { const r = f.r * (1 - p ** 2); g.globalAlpha = p * .3; cercle(f.x, f.y, r | 0, '#ffd84a', true); g.globalAlpha = Math.min(1, p * 2); cercle(f.x, f.y, r, '#ffffff'); cercle(f.x, f.y, Math.max(0, r - 5), '#ffd84a'); g.globalAlpha = 1; },

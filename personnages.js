@@ -6,16 +6,16 @@
 {
 const { forge, cache, mk, R, white, mele, rampe } = PIX;
 // Le héros prend l'apparence choisie en début de partie (COIFFURES et TENUES, dans donnees.js). a = { genre, coiffure, tenue }.
-const apparence = a => { const q = COIFFURES[a.genre][a.coiffure], t = TENUES[a.tenue]; return { cle: ['hero', a.genre, a.coiffure, a.tenue].join('-'), p: { s: '#f7cda6', h: q.h, ...t.p }, look: { ...t.look, coif: q.coif, femme: a.genre === 'femme' }, arme: 'faux' }; };
+const apparence = a => { const q = COIFFURES[a.genre][a.coiffure], t = TENUES[a.tenue]; return { cle: ['hero', a.genre, a.coiffure, a.tenue].join('-'), p: { s: '#f7cda6', h: q.h, ...t.p }, look: { ...t.look, coif: q.coif, femme: a.genre === 'femme' } }; };
 const HERO = {}, HERO_FRAPPE = {};
-// Pendant une attaque, la petite faux quitte sa main : la grande faux spectrale prend le relais.
-const habille = a => { const d = apparence(a); Object.assign(HERO, d); Object.assign(HERO_FRAPPE, d, { cle: d.cle + 'F', arme: '' }); };
+// Le héros tient l'arme qu'il porte (id dans OBJETS, dessins dans armes-heros.js). Pendant une attaque, elle quitte sa main : le grand dessin prend le relais.
+const habille = a => { const d = apparence(a), h = HERO.heros || 'baton'; Object.assign(HERO, d, { cle: d.cle + '-' + h, arme: 'heros', heros: h }); Object.assign(HERO_FRAPPE, d, { cle: d.cle + 'F', arme: '' }); };
+const empoigne = id => { if (HERO.heros === id) return; HERO.cle = HERO.cle.replace(/[^-]*$/, id); HERO.heros = id; };
 // La silhouette encapuchonnée du bouton Réveil, la même pour tous.
 const NECRO = { cle: 'necro', p: { h: '#6a48d0', c: '#5638b0', d: '#ff5c96', s: '#f7cda6', m: '#4a2c3c' }, look: { tete: 'capuche', habit: 'robe', echarpe: true } };
 const BOIS = '#9a6238', FER = '#c6d2ec', OR = '#f2b93a';
 
 const ARMES = {
-  faux: P => { P.m(25, 7, 25, 30, .9, .9, BOIS); P.t([[26, 5], [21, 3], [16, 5], [13, 10], [17, 7.5], [21, 7], [26, 8]], '#d5defa', { n: [-.4, -.6] }); P.l(17, 6, 23, 6, '#7f8cc4'); P.p(25, 8, OR); },
   lance: P => { P.m(25, 7, 25, 30, .8, .8, BOIS); P.t([[25, 1], [28, 6], [25.5, 9], [23, 6]], FER, { n: [-.3, -.5] }); },
   arc: P => { for (let i = -9; i <= 9; i++) { P.p(26 - i * i / 20, 20 + i, i % 9 ? BOIS : '#6b3f22'); P.p(25 - i * i / 20, 20 + i, '#c98d55'); } P.l(21, 11, 21, 29, '#f4f0ff'); },
   baton: P => { P.m(25, 8, 25, 30, .8, .8, BOIS); P.e(25, 6.5, 2.4, 2.4, OR, { brille: 1 }); },
@@ -45,14 +45,15 @@ const chevelure = (P, d, dir, b, vent = 0, onde = 0) => { const c = d.p, k = (d.
   if (!dos) { if (k === 'long') pans(23, 2.2, 1.5); if (k === 'milong') pans(18.6, 2.3, 1.5); if (k === 'carre') pans(16.6, 2.5, 2.5); }
   if (k === 'queue' && cote) P.m(10.5, 11 + b, 8 - vent * 2, 19 + b - vent * 3 + onde, 2.4, 1.2, c.h);
   if (k === 'chignon' && !dos) P.e(cote ? 11.4 : 16, (cote ? 6 : 4.8) + b, 3, 2.9, c.h, { brille: 1 }); };
-const petit = (P, d, dir, fr) => {
+const petit = (P, d, dir, fr, seule) => {
   const c = d.p,  L = d.look || {}, cote = dir === 'r', dos = dir === 'u', robe = L.habit === 'robe', metal = L.metal || OR, manche = L.lourd ? metal : ['armure', 'toge', 'tablier', 'pagne'].includes(L.habit) ? c.s : c.c;
   const genre = fr ? fr[0] : 'r', n = +(fr || 'r0')[1] || 0, A = ALLURE[genre], f = n / 8 * 6.2832, court = genre === 'c', dash = genre === 'd', gliss = genre === 'g', vent = court ? 1 : dash ? 1.6 : genre === 'm' ? .4 : 0, onde = A ? Math.sin(f * 2) : dash ? (n ? 1 : -1) : 0;
   const b = A ? A.haut[n % 4] : dash ? (cote ? 3 : 4) : gliss ? 1 : n ? 1 : 0, sol = 31, cuir = L.bottes || (L.habit === 'armure' ? '#c98a3a' : '#6b4030'), main = L.gants || c.s, pousse = cote ? (dash ? 4 : court ? 1 : gliss ? -1 : 0) : 0;
   const pied = q => A ? [Math.cos(f + q) * A.pas, Math.max(0, -Math.sin(f + q)) * A.leve] : dash ? (q ? [n ? -7 : -5, n ? 2.4 : 0] : [n ? -3 : 4, n ? .8 : 0]) : gliss ? (q ? [-4, 0] : [5, 0]) : q ? [-.8, 0] : [.8, 0];
-  const arme = () => { if (!d.arme) return; if (dash) { if (d.arme === 'faux' && cote) { P.m(27, 27, 4, 21, .9, .9, BOIS); P.t([[5, 18], [1.6, 20], [1.4, 25], [4, 30], [4.4, 25], [7, 21]], '#d5defa', { n: [-.4, -.4] }); } else if (d.arme === 'faux') { P.m(29, 25, 5, 14, .9, .9, BOIS); P.t([[6, 16], [2, 14], [.6, 8.5], [3, 3.5], [3.6, 9], [7.4, 13]], '#d5defa', { n: [-.4, -.4] }); } else { P.oy = b; ARMES[d.arme](P, cote); P.oy = 0; } return; }
-    const x = A && cote ? Math.round(Math.cos(f) * .9) : 0; P.ox = pousse + x; P.oy = b; ARMES[d.arme](P, cote); if (!dos && ['lance', 'baton', 'faux', 'espadon', 'gourdin', 'epee', 'epeeSang', 'glaive', 'haches', 'baguette'].includes(d.arme)) P.e(24.6, 23.6, 1.5, 1.5, main); P.ox = P.oy = 0; };
-  const derriere = dos || (dash && !cote && d.arme === 'faux'); // de face, il plonge avec la faux dans le dos
+  const arme = () => { if (!d.arme) return; if (dash) { if (d.heros) PIX.armes.enDash(P, d.heros, cote); else { P.oy = b; ARMES[d.arme](P, cote); P.oy = 0; } return; }
+    const x = A && cote ? Math.round(Math.cos(f) * .9) : 0; P.ox = pousse + x; P.oy = b; d.heros ? PIX.armes.enMain(P, d.heros) : ARMES[d.arme](P, cote); if (!dos && !seule && ['heros', 'lance', 'baton', 'espadon', 'gourdin', 'epee', 'epeeSang', 'glaive', 'haches', 'baguette'].includes(d.arme)) P.e(24.6, 23.6, 1.5, 1.5, main); P.ox = P.oy = 0; };
+  const derriere = dos || (dash && !cote && d.heros); // de face, il plonge avec l'arme dans le dos
+  if (seule) { arme(); return; }
   if (derriere) arme();
   P.ox = pousse;
   // la cape, derrière le corps ; de dos, elle passe devant (plus bas)
@@ -141,11 +142,14 @@ const tete = (P, d, dir, b) => {
 const person = (d, key, dir, fr, aura) => cache(['p', key, dir, fr, aura].join(), () => { const im = forge(32, 36, P => petit(P, d, dir === 'l' ? 'r' : dir, fr), { flip: dir === 'l' }); if (!aura) return im;
   return mk(32, 36, c => { const t = white(im, ['pa', key, dir, fr].join(), aura); for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.drawImage(t, i, j); c.drawImage(im, 0, 0); }); });
 // Vignette carrée de 24 x 22 : la tête et les épaules, pour le bandeau du haut.
+// L'éclat du +10 : le contour lumineux de l'arme seule, à poser derrière le personnage. Toile de 38 x 42.
+const lueurArme = (d, dir, fr, c) => cache(['lueurarme', d.cle, dir, fr].join(), () => { const im = forge(32, 36, P => petit(P, d, dir === 'l' ? 'r' : dir, fr, true), { flip: dir === 'l' }), w = white(im, ['la', d.cle, dir, fr].join(), c);
+  return mk(38, 42, q => { for (const [r, a] of [[3, .16], [2, .3], [1, 1]]) { q.globalAlpha = a; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (Math.abs(i) + Math.abs(j) === r) q.drawImage(w, 3 + i, 3 + j); } }); });
 const vignette = d => cache('vig' + d.id, () => mk(24, 22, c => c.drawImage(person({ ...d, arme: '' }, d.id + 'v', 'd', 0), -4, -2)));
 
 // Le Réveil : 0 = le héros lève les mains, 1 = à genoux, la main posée au sol. Toile de 40 x 40, pieds en (20, 36).
 const rite = (q, flip, d = HERO) => cache(['rite', d.cle, q, !!flip].join(), () => forge(40, 40, P => { const c = d.p, L = d.look, o = { trait: 1 }, robe = L.habit === 'robe', pied = L.bottes || '#6b4030';
-  P.m(9, 12, 9, 36, .9, .9, BOIS); P.t([[10, 9], [7, 7], [3, 8], [1, 13], [5, 11], [10, 12]], '#d5defa', { n: [-.4, -.6] });
+  if (d.heros) PIX.armes.plante(P, d.heros); else { P.m(9, 12, 9, 36, .9, .9, BOIS); P.t([[10, 9], [7, 7], [3, 8], [1, 13], [5, 11], [10, 12]], '#d5defa', { n: [-.4, -.6] }); }
   const T = { p: c, look: L }, place = (dx, dy, f) => { P.ox = dx; P.oy = dy; f(); P.ox = P.oy = 0; }, visage = (dx, dy, dir) => place(dx, dy, () => tete(P, T, dir, 0));
   if (!q) { place(4, 4, () => chevelure(P, T, 'd', 0)); if (L.cape) P.t([[15, 22], [25, 22], [28, 34], [12, 34]], L.cape, o); if (L.capuchon) P.m(15, 21.6, 25, 21.6, 2.6, 2.6, c.c, o);
     if (robe) { P.t([[15.6, 22], [24.4, 22], [27.4, 35.4], [12.6, 35.4]], c.c, o); P.t([[12, 34], [28, 34], [28, 36], [12, 36]], c.d, { sur: 1 }); }
@@ -244,5 +248,5 @@ const portrait = d => cache('por' + (d.id || d.cle), () => forge(64, 64, P => {
   if (L.echarpe) { P.m(20, 52, 44, 52, 4, 4, c.d, o); P.m(22, 55, 42, 56, 3.4, 3.4, c.d, o); P.t([[38, 55], [45, 55], [47, 65], [39, 65]], c.d, o); }
 }));
 habille(APPARENCE);
-Object.assign(PIX, { HERO, HERO_FRAPPE, NECRO, apparence, habille, person, boule, vignette, rite, portrait, PX: 16, PY: 32 });
+Object.assign(PIX, { HERO, HERO_FRAPPE, NECRO, apparence, habille, empoigne, lueurArme, person, boule, vignette, rite, portrait, PX: 16, PY: 32 });
 }

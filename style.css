@@ -135,6 +135,8 @@ kbd{display:inline-block;font:600 13px/1 Figtree,sans-serif;background:var(--pap
 .clavier #btns #bA{order:-2}.clavier #btns #bB{order:-1}
 @media(orientation:portrait){.clavier #btns{left:0;right:0;justify-content:center}}
 #reserve{position:absolute;right:-2px;top:-2px;min-width:24px;padding:3px 6px;border-radius:9px;background:#3aa5ff;color:#fff;font:400 22px/1 var(--px);text-align:center;box-shadow:0 0 0 2px var(--ink)}
+/* L'arme sur sa fiche ; à +10, son cadre luit. */
+.row .arme{border-color:var(--r,#f2dca8)}.arme.dix{animation:dix 1.8s ease-in-out infinite alternate}@keyframes dix{from{box-shadow:0 0 3px var(--l)}to{box-shadow:0 0 14px 2px var(--l)}}@media(prefers-reduced-motion:reduce){.arme.dix{animation:none;box-shadow:0 0 10px var(--l)}}
 .piece{border-left:5px solid var(--r)}.row .effet{color:#e6dcff}.effet b{color:#fff}
 .row .essai{font-weight:700;font-size:16px}.lot{margin:0 0 4px}
 /* Création du héros : l'aperçu reste visible pendant qu'on choisit */

@@ -105,20 +105,15 @@ const boss = (pas, rage, baisse = 0) => cache(['boss', pas, rage, baisse].join()
   for (const s of [-1, 1]) { const a = x + (s < 0 ? -6 : 3); P.r(a, n - 1, 3, 2, rage ? '#ffe05a' : '#ffffff'); P.r(a + (s < 0 ? 1 : 1), n - 1, 1, 2, '#d8243c'); P.l(x + s * 2.5, n - 1, x + s * 6.5, n - 3, O); P.l(x + s * 2.5, n - 2, x + s * 6.5, n - 4, S); }
 }));
 
-// La grande faux spectrale : manche le long de l'axe x, lame vers le bas. Main du héros en (3, 7).
-const FAUX = forge(38, 30, P => { P.m(3, 7, 28, 7, 1.3, 1.3, BOIS); P.r(9, 6, 2, 3, OR); P.r(13, 6, 1, 3, OR); P.t([[24, 4], [29, 4], [29, 11], [25, 11]], '#6a48d0', { trait: 1, brille: 1 }); P.e(27, 7, 1.6, 1.6, '#6fe6e0');
-  for (let y = 3; y < 28; y++) for (let x = 6; x < 37; x++) { const e = Math.hypot(x - 18, y - 9), i = Math.hypot(x - 13.6, y - 6.6); if (e <= 17.2 && i > 15.4) P.p(x, y, e > 15.8 ? '#ffffff' : e > 14.6 ? '#cfe0ff' : i < 16.6 ? '#6a58d8' : '#a9b4f8'); } });
-const faux = (angle, flip) => rot('faux', FAUX, 3, 7, angle, flip);
 // La hache du Minotaure. Main en (3, 11).
 const HACHE = forge(40, 24, P => { P.k = .85; P.m(3, 13, 42, 13, 1.7, 1.7, BOIS, { brille: 1 }); for (const x of [6, 9, 12]) P.r(x, 12, 1, 3, '#5a3040');
   for (const s of [-1, 1]) P.forme(24, 0, 46, 27, (x, y) => { const v = (y - 13.5) * s; const l = 3 + v * .55; return v > .5 && v < 12.6 - (x - 34) ** 2 * .035 && Math.abs(x - 34) < l + 1 ? [(x - 34) / 14, s * v / 18] : null; }, '#a9b6da', { trait: 1, brille: 1 });
   for (const s of [-1, 1]) for (let i = -9; i < 10; i++) { const y = 13.5 + s * (11.6 - i * i * .035); if (Math.abs(i) < 9.5) P.p(34 + i, y, '#ffffff'); } P.e(34, 13.5, 3, 3, OR, { brille: 1, trait: 1 }); });
 const hache = (angle, flip) => rot('hache', HACHE, 3, 11, angle, flip);
-// Les projectiles de l'équipement, en 16 positions : une petite faux qui tourne, un os. Et le cercueil piégé, 18 x 22.
-const PETITE = forge(22, 18, P => { P.m(2, 5, 17, 5, 1.1, 1.1, BOIS); P.t([[14, 3], [18, 3], [18, 7], [14, 7]], '#6a48d0', { trait: 1, brille: 1 }); P.t([[17, 3], [21, 8], [18, 14], [11, 17], [15, 12], [16, 7]], '#dfe6ff', { trait: 1, brille: 1, lum: .1 }); });
+// Les projectiles de l'équipement, en 16 positions : un os qui tourne (les faux sont dans armes-heros.js). Et le cercueil piégé, 18 x 22.
 const OSSEMENT = forge(16, 9, P => { P.m(4, 4.5, 12, 4.5, 1.1, 1.1, '#f4eeda'); for (const x of [3, 13]) for (const y of [3, 6]) P.e(x, y, 1.8, 1.8, '#fff6dd', { brille: 1 }); });
 const tourne = (cle, im, px, py, n) => cache(cle + (n & 15), () => mk(28, 28, c => c.drawImage(rot(cle, im, px, py, (n & 15) / 16 * 6.2832), 14 - RT / 2, 14 - RT / 2)));
-const lame = n => tourne('lame', PETITE, 12, 7, n), os = n => tourne('os', OSSEMENT, 8, 4, n);
+const os = n => tourne('os', OSSEMENT, 8, 4, n);
 const cercueil = () => cache('cercueil', () => forge(18, 22, P => { P.t([[6, 1], [12, 1], [16, 7], [13, 20], [5, 20], [2, 7]], '#7a4a34', { trait: 1 }); P.t([[7, 3], [11, 3], [14, 7], [11.6, 18], [6.4, 18], [4, 7]], '#a5673c', { trait: 1 }); P.r(8, 5, 2, 10, '#ffd84a'); P.r(6, 8, 6, 2, '#ffd84a'); }));
-Object.assign(PIX, { lame, os, cercueil, enemy, boss, faux, hache, EX: 24, EY: 43 });
+Object.assign(PIX, { os, cercueil, enemy, boss, hache, EX: 24, EY: 43 });
 }

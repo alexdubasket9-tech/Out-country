@@ -57,6 +57,7 @@ const HUD = (() => {
       cadre: () => cadre({ n: 8, haut: ['#1a1024', '#ffe9a0', '#23142c', '#23142c', '#23142c', '#23142c', '#23142c', '#1a1024'], bas: ['#1a1024', '#9a5c24', '#23142c', '#23142c', '#23142c', '#23142c', '#23142c', '#1a1024'], frise: GRECQUE, y: 2, encre: { m: '#e0a83c' }, coin: ROSACE, encreCoin: OR, fond: '#0000' }),
       moyen: () => cadre({ n: 6, haut: ['#1a1024', '#ffe9a0', '#c65f36', '#c65f36', '#c65f36', '#1a1024'], bas: ['#1a1024', '#9a5c24', '#c65f36', '#c65f36', '#c65f36', '#1a1024'], frise: PETITE, y: 2, encre: { m: '#2a1526' }, coin: CLOU, encreCoin: OR, fond: '#1a1024b8' }),
       plaque: () => cadre({ n: 4, haut: ['#1a1024', '#ffe9a0', '#b8742c', '#23142ce0'], bas: ['#1a1024', '#b8742c', '#6b3a24', '#23142ce0'], coin: ['kkkk', 'khmk', 'kmsk', 'kkkk'], encreCoin: OR, fond: '#23142ce0' }),
+      carte: () => cadre({ n: 4, haut: ['#1a1024', '#ffe9a0', '#b8742c', '#1a10246e'], bas: ['#1a1024', '#b8742c', '#6b3a24', '#1a10246e'], coin: ['kkkk', 'khmk', 'kmsk', 'kkkk'], encreCoin: OR, fond: '#1a10246e' }), // la mini-carte et la quête : cadre fin, fond presque vide
       page: () => cadre({ n: 8, haut: ['#1a1024', '#e0a83c', '#f7e7c0', '#f7e7c0', '#f7e7c0', '#f7e7c0', '#f7e7c0', '#c98a4a'], bas: ['#1a1024', '#9a5c24', '#f7e7c0', '#f7e7c0', '#f7e7c0', '#f7e7c0', '#f7e7c0', '#c98a4a'], frise: GRECQUE, y: 2, encre: { m: '#b8502e' }, coin: ROSACE, encreCoin: OR, fond: '#f7e7c0' }),
       tube: () => cadre({ n: 3, haut: ['#1a1024', '#ffe9a0', '#1a1024'], bas: ['#1a1024', '#b8742c', '#1a1024'], coin: ['kkk', 'khk', 'kkk'], encreCoin: OR, fond: '#0000' }),
       bague: d => anneau(d, { clair: ['#1a1024', '#ffe9a0', '#e0a83c', '#b8742c', '#1a1024'], sombre: ['#1a1024', '#e0a83c', '#b8742c', '#6b3a24', '#1a1024'], dents: d >> 1, cran: '#8a4a28' }),
@@ -88,7 +89,7 @@ const HUD = (() => {
   const url = im => `url(${mk(im.width * 4, im.height * 4, c => { c.imageSmoothingEnabled = false; c.drawImage(im, 0, 0, im.width * 4, im.height * 4); }).toDataURL()})`;
   const prepare = n => fait[n] ||= (() => { const h = HABITS[n], g = HABITS.grec.emblemes, v = {};
     for (const k in h.couleurs) v['--' + k] = h.couleurs[k];
-    for (const k of ['cadre', 'moyen', 'plaque', 'page', 'tube', 'croix', 'pommeau']) v['--i-' + k] = url(h[k]());
+    for (const k of ['cadre', 'moyen', 'plaque', 'page', 'tube', 'croix', 'pommeau']) v['--i-' + k] = url(h[k]()); v['--i-carte'] = url((h.carte || h.plaque)());
     for (const [k, d] of [['grande', 48], ['petite', 39], ['socle', 76]]) v['--i-' + k] = url(h.bague(d));
     for (const [k, f] of Object.entries({ ...g, ...h.emblemes })) v['--i-' + k] = url(f());
     v['--i-pierre1'] = url(statue(true)); v['--i-pierre0'] = url(statue(false)); return v; })();

@@ -171,3 +171,12 @@ kbd{display:inline-block;font:600 13px/1 Figtree,sans-serif;background:var(--pap
 #close:active,.act:active,.go:active{transform:translateY(2px);box-shadow:inset 0 2px 0 #0000004d,0 0 0 2px var(--ink)}
 .row,.chiffres div{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--filet) 45%,transparent),0 0 0 2px var(--ink)}
 #pb h3{color:var(--sun)}
+/* En rêve, l'écran s'efface devant l'exploration : cadres fins et commandes estompées, qui reviennent sous le doigt. Seul le village garde ses commandes pleines. */
+:root:not([data-hud=village]) :is(#carte,#feux,#traces){border-width:8px;border-image:var(--i-carte) 16 fill repeat}
+:root:not([data-hud=village]) #carte{height:116px;opacity:.88}
+:root:not([data-hud=village]) :is(#feux,#traces,#toasts){opacity:.85}
+:root:not([data-hud=village]) #stick{opacity:.58}
+:root:not([data-hud=village]) #btns button{opacity:.68}
+:root:not([data-hud=village]) #btns .attend{opacity:.8}
+:root:not([data-hud=village]) #stick:active,:root:not([data-hud=village]) #btns .on{opacity:.9}
+@media(max-height:680px) and (orientation:portrait){:root:not([data-hud=village]) #carte{height:96px}}

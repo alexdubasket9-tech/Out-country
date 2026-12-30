@@ -348,8 +348,8 @@ const TENUES = {
   antique: { nom: 'Antique et médiéval', p: { c: '#f2e6c8', d: '#7a5236' }, look: { habit: 'antique', cape: '#2f8a5c', bord: '#c23a3a', bottes: '#5a3826' } },
   necro:   { nom: 'Nécro\u00ADmancien', p: { c: '#5638b0', d: '#ff5c96' }, look: { habit: 'robe', echarpe: true, capuchon: true } },
   // Les tenues à trouver dans les rêves (celles qui ont une rareté), puis à porter au miroir. ref = le jeu auquel elles font un clin d'oeil. Dessins dans tenues-heros.js.
-  bois:       { nom: 'Tunique des bois', rarete: 'commun', ref: 'Zelda', p: { c: '#4faf3c', d: '#e8c89a' }, look: { habit: 'modele', modele: 'bois', chapeautee: true, manche: '#8a5a34', bottes: '#8a5230' } },
-  temps:      { nom: 'Tunique du temps', rarete: 'rare', ref: 'Zelda', p: { c: '#2f7d3a', d: '#f2ecdc' }, look: { habit: 'modele', modele: 'temps', chapeautee: true, manche: '#f2ecdc', bottes: '#7a4a2a' } },
+  bois:       { nom: 'Tunique des bois', rarete: 'commun', ref: 'Zelda', p: { c: '#5f8a3a', d: '#6a4a30' }, look: { habit: 'modele', modele: 'bois', manche: '#8a5a34', bottes: '#8a5230' } },
+  temps:      { nom: 'Tunique du temps', rarete: 'rare', ref: 'Zelda', p: { c: '#2f4a8c', d: '#e8e0f0' }, look: { habit: 'modele', modele: 'temps', chapeautee: true, manche: '#f2ecdc', bottes: '#7a4a2a' } },
   plaines:    { nom: 'Tunique des plaines', rarete: 'rare', ref: 'Zelda', p: { c: '#3a9ad8', d: '#c8b088' }, look: { habit: 'modele', modele: 'plaines', manche: '#c8b088', bottes: '#7a4a2a' } },
   ciel:       { nom: 'Habit des îles du ciel', rarete: 'legendaire', ref: 'Zelda', p: { c: '#3f7f76', d: '#8a6a48' }, look: { habit: 'modele', modele: 'ciel', manche: '#f7cda6', necrose: '#2fa08c', lueur: '#9affd8', bottes: '#6a4a30' } },
   androide:   { nom: 'Noir d\'androïde', rarete: 'legendaire', ref: 'NieR', p: { c: '#24242e', d: '#1c1c26' }, look: { habit: 'modele', modele: 'androide', bottes: '#15151d' } },

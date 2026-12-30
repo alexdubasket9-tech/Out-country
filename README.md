@@ -52,6 +52,8 @@ Première version jouable :
 - à la toute première tombe, le joueur choisit une classe et reçoit au hasard un de ses 2 communs ;
 - en mode normal, une tombe donne un commun (40 %), un rare (36 %), un épique (18 %) ou un légendaire (6 %). Le Minotaure ne donne jamais de commun ;
 - un affichage plein écran, sur téléphone comme sur ordinateur, avec des boutons transparents illustrés et colorés ; vie, équipe et carte posées sur le jeu ; menu à onglets (Équipe, Héros, Collection, Options) ;
+- un habillage de l'écran propre à chaque lieu : céramique noire, frises dorées et ossements dans le rêve grec, appareil de poche rétro au village ;
+- des bulles d'émotion (joie, tristesse, colère, peur, surprise...) au-dessus de ceux qui parlent, et du héros selon ce qui lui arrive ;
 - un style visuel original inspiré des jeux de rôle Game Boy Advance : volumes ombrés, contours teintés, lumières de torches, ombres de nuages, et un portrait pour chaque personnage qui parle ;
 - des déplacements fluides : marche et course en 8 images, au rythme de la vitesse réelle de chaque personnage, et une animation de plongeon à l'esquive ;
 - pas d'expérience gagnée en combat : au village, on verse ses lueurs dans la barre du héros (salle de sport) pour monter de niveau, et chaque niveau donne 2 points de compétence, jusqu'au niveau 100. La force des ennemis dépend du niveau du héros et du mode, plus du nombre de victoires ; l'équipement s'améliore aussi avec des lueurs ;
@@ -85,6 +87,8 @@ Il n'y a rien à installer : télécharge le dossier et ouvre `index.html` dans 
 | `decors.js` | le village, les maisons, l'intérieur, les stèles et les coffres |
 | `monde-grec.js` | le monde grec : lieux, carte aléatoire, sol, mer, vie des animaux et des villageois |
 | `objets-grecs.js` | les dessins du monde grec et leurs variantes : maisons, ruines, rochers, arbres, bateaux |
+| `hud.js` | l'habillage de l'écran : cadres, boutons, médaillon du héros. Un habillage par lieu, dans `HABITS` : ajouter une entrée pour un nouveau monde |
+| `emotions.js` | les bulles d'émotion au-dessus des personnages ; `emo` dans `donnees.js` choisit celle de chaque réplique |
 | `sprites.js` | les petits dessins : âmes, vignettes des rêves, boutons |
 | `meduse.js` | Méduse, sa tanière, les statues, le trou, le rayon et les rochers |
 | `jeu.js` | les règles, les combats, les donjons, la sauvegarde |

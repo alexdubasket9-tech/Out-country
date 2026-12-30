@@ -13,8 +13,10 @@
   <canvas id="cv" width="160" height="144" role="img" aria-label="Écran du jeu"></canvas>
   <div id="haut">
     <div id="etat">
+      <canvas id="moi" width="34" height="32" aria-hidden="true"></canvas>
       <div id="vie"><i class="jauge"></i><b id="pv"></b></div>
-      <div id="infos"><b id="niv"></b><i class="jauge" id="xp" role="img" aria-label="Expérience"></i><span id="bourse"></span></div>
+      <div id="infos"><i class="jauge" id="xp" role="img" aria-label="Expérience"></i><span id="bourse"></span></div>
+      <b id="niv"></b>
       <div id="equipe" aria-label="Ton équipe"></div>
     </div>
     <div id="coin"><button id="menu">Menu<em id="pts" hidden></em></button><canvas id="carte" role="img" aria-label="Carte du donjon"></canvas><div id="feux" role="img"></div><div id="traces" role="img" hidden></div></div>
@@ -49,6 +51,8 @@
 <script src="objets-grecs.js"></script>
 <script src="monde-grec.js"></script>
 <script src="sprites.js"></script>
+<script src="emotions.js"></script>
+<script src="hud.js"></script>
 <script src="meduse.js"></script>
 <script src="jeu.js"></script>
 </body>
